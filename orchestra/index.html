@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booth Orchestra</title>
+<meta name="claude:search" content="An orchestra you talk to: describe music in plain words, by voice or typing, and Claude writes it as a playable orchestral score shown as real sheet music. Recorded flutes plus synthesized strings, winds, brass, harp and timpani play it back with a bar-by-bar highlight. You can hum a melody into the microphone and it is written into the score. Like a pocket composer or a conversational notation app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  color-scheme:light dark;
+  --velvet:#3d0f1e;            /* concert-hall seat velvet */
+  --on-velvet:#f7eef1;
+  --on-velvet-dim:#d6bfc6;
+  --bg:light-dark(#f4f0f1,#1a0a10);
+  --panel:light-dark(#ffffff,#26121a);
+  --ink:light-dark(#1d1418,#f3e9ec);
+  --muted:light-dark(#6d5c62,#b9a4ab);
+  --line:light-dark(#e3d8db,#3f2530);
+  --live:#16a3b5;              /* playing bar, mic, focus */
+  --live-soft:light-dark(#d6f2f5,#123b42);
+  --paper:#ffffff;
+  --paper-ink:#141012;
+  --display:"Cormorant Garamond",Georgia,serif;
+  --body:"Instrument Sans",system-ui,sans-serif;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--live);outline-offset:2px}
+
+header{background:var(--velvet);color:var(--on-velvet)}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:18px 16px}
+h1{font:700 40px/1.05 var(--display);margin:0;letter-spacing:.01em}
+.sub{margin:2px 0 0;color:var(--on-velvet-dim);font-size:15px}
+.transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tbtn{min-height:44px;padding:0 18px;border-radius:22px;border:1px solid #ffffff55;background:transparent;color:var(--on-velvet);font-weight:600}
+.tbtn:hover{border-color:var(--on-velvet)}
+.tbtn.main{background:var(--on-velvet);color:var(--velvet);border-color:var(--on-velvet);min-width:104px}
+.tbtn[aria-pressed=true]{background:var(--live);border-color:var(--live);color:#fff}
+.tempo{display:flex;align-items:center;gap:8px;color:var(--on-velvet-dim);font-size:14px}
+.tempo input{width:76px;min-height:44px;border-radius:10px;border:1px solid #ffffff55;background:#ffffff14;color:var(--on-velvet);padding:0 10px;font-size:16px;font-variant-numeric:tabular-nums}
+.status{color:var(--on-velvet-dim);font-size:14px;font-variant-numeric:tabular-nums;min-width:96px}
+
+main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:20px;padding-block:20px 40px}
+@media (max-width:980px){main{grid-template-columns:minmax(0,1fr)}}
+
+.sheet{background:var(--paper);color:var(--paper-ink);border-radius:4px;box-shadow:0 1px 2px #0000001f,0 8px 28px #3d0f1e1c;padding:28px 22px 18px;min-height:420px}
+.sheet h2{font:700 34px/1.1 var(--display);text-align:center;margin:0}
+.sheet .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#5b5055;margin:6px 4px 4px;flex-wrap:wrap}
+#score svg{max-width:100%;height:auto}
+#score .now{fill:var(--live);stroke:var(--live)}
+.sheet-tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:8px}
+.chip-btn{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #d9cfd3;background:#fff;color:#3a2a30;font-size:14px;font-weight:500}
+.chip-btn:hover{border-color:#8b7880}
+.chip-btn:disabled{opacity:.45;cursor:default}
+.roster{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.roster span{font-size:13px;padding:3px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--muted)}
+.roster b{font-weight:600;color:var(--ink)}
+.roster .rec{color:var(--live);font-weight:600}
+.note{font-size:13px;color:var(--muted);margin:10px 2px 0}
+
+.talk{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;max-height:calc(100vh - 32px);min-height:520px;position:sticky;top:16px;overflow:auto}
+@media (max-width:980px){.talk{position:static;max-height:none;min-height:0}}
+.talk h3{font:600 15px/1 var(--body);margin:0;padding:16px 16px 0;color:var(--muted)}
+.log{flex:1;overflow:auto;min-height:180px;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:92%;padding:10px 14px;border-radius:14px;line-height:1.45}
+.msg.you{align-self:flex-end;background:var(--velvet);color:var(--on-velvet);border-bottom-right-radius:4px}
+.msg.claude{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.sys{align-self:center;font-size:13px;color:var(--muted);text-align:center;padding:2px 8px}
+.msg .who{display:block;font-size:12px;font-weight:600;opacity:.75;margin-bottom:2px}
+.msg.thinking{color:var(--muted);font-style:italic}
+.ideas{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
+.ideas button{min-height:36px;font-size:13px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+.ideas button:hover{border-color:var(--muted)}
+.hum{margin:0 16px 10px;padding:10px 12px;border-radius:10px;background:var(--live-soft);font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hum strong{font-weight:600}
+.hum .notes{font-variant-numeric:tabular-nums;flex:1 1 100%;overflow-wrap:anywhere}
+.hum button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--live);background:transparent;font-size:13px;font-weight:600}
+.tunes{margin:0 16px 10px;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.tunes summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:14px}
+.tunes .tip{font-size:13px;color:var(--muted);margin:0 0 8px}
+.tunes ul{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:8px;max-height:200px;overflow:auto}
+.tunes li{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px}
+.tunes .tn{display:flex;gap:8px;align-items:center}
+.tunes .tn input{flex:1;min-height:36px;border:1px solid transparent;border-radius:8px;background:transparent;padding:0 6px;font-weight:600}
+.tunes .tn input:hover,.tunes .tn input:focus{border-color:var(--line)}
+.tunes .tnotes{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.tunes .acts{display:flex;flex-wrap:wrap;gap:6px}
+.tunes .acts button,.tunes .acts select{min-height:36px;font-size:13px;padding:0 10px;border-radius:18px;border:1px solid var(--line);background:transparent}
+.tunes textarea{flex:1 1 100%;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px;font-size:14px}
+.tunes .row{padding-bottom:12px}
+.tunes .chip-btn{background:transparent;color:var(--ink);border-color:var(--line)}
+.compose{border-top:1px solid var(--line);padding:12px 16px 14px;display:grid;gap:10px}
+.compose textarea{width:100%;min-height:72px;resize:vertical;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.send{min-height:44px;padding:0 20px;border-radius:22px;border:0;background:var(--velvet);color:var(--on-velvet);font-weight:600;margin-left:auto}
+.send:disabled{opacity:.5;cursor:default}
+.mic{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:transparent;font-weight:500;display:inline-flex;gap:8px;align-items:center}
+.mic[aria-pressed=true]{background:var(--live);border-color:var(--live);color:#fff}
+.mic .dot{width:9px;height:9px;border-radius:50%;background:currentColor;opacity:.7}
+.toggle{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);min-height:44px}
+.toggle input{width:18px;height:18px;accent-color:var(--live)}
+.loading{font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div>
+      <h1>Booth Orchestra</h1>
+      <p class="sub">Say what you want to hear. Claude writes the score, and the orchestra plays it.</p>
+    </div>
+    <div class="transport">
+      <button class="tbtn main" id="play" aria-pressed="false">Play</button>
+      <button class="tbtn" id="stop">Stop</button>
+      <button class="tbtn" id="loop" aria-pressed="false">Loop</button>
+      <label class="tempo" for="tempo">Tempo ♩=<input id="tempo" type="number" min="30" max="200" step="1" value="56"></label>
+      <span class="status" id="status" aria-live="polite">Bar 1 of 12</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <main>
+    <section>
+      <div class="sheet">
+        <h2 id="title">Rising flutes</h2>
+        <div class="meta"><span id="keyMark">D major · concert pitch</span><span id="tempoMark">♩ = 56</span></div>
+        <div id="score" aria-label="Sheet music"><p class="loading">Drawing the score…</p></div>
+        <div class="sheet-tools">
+          <button class="chip-btn" id="undo" disabled>Undo last change</button>
+          <button class="chip-btn" id="copyAbc">Copy notation (ABC)</button>
+        </div>
+      </div>
+      <div class="roster" id="roster"></div>
+      <p class="note" id="loadNote">Loading the recorded flutes…</p>
+    </section>
+
+    <aside class="talk" aria-label="Talk to the orchestra">
+      <h3>Conversation</h3>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="ideas" id="ideas">
+        <button data-say="Add a soft string pad underneath the flutes.">Strings underneath</button>
+        <button data-say="After the climb, let the violins take over the melody for 8 bars while the flutes hold long notes.">Violins take over</button>
+        <button data-say="Add gentle harp arpeggios from bar 7.">Harp arpeggios</button>
+        <button data-say="Build to a big finish with horns and timpani.">Big finish</button>
+      </div>
+      <div class="hum" id="hum" hidden></div>
+      <details class="tunes" id="tunesBox">
+        <summary>My tunes <span id="tuneCount">(0)</span></summary>
+        <p class="tip">Every tune you hum is kept here, and comes back when you reopen the page. Copy one as text to paste into a chat, or paste text back in to load it.</p>
+        <ul id="tuneList"></ul>
+        <div class="row">
+          <textarea id="pasteTune" rows="2" placeholder="Paste a tune, e.g. D5 1, E5 0.5, rest 0.5, F#5 2"></textarea>
+          <button type="button" class="chip-btn" id="loadTune">Load pasted tune</button>
+        </div>
+      </details>
+      <form class="compose" id="compose">
+        <label class="sr" for="msg" hidden>Message</label>
+        <textarea id="msg" placeholder="For example: bring in a clarinet answering the flutes at bar 5"></textarea>
+        <div class="row">
+          <button type="button" class="mic" id="speak" aria-pressed="false" hidden><span class="dot"></span>Speak</button>
+          <button type="button" class="mic" id="humBtn" aria-pressed="false" title="Hum or sing a tune and it becomes a flute melody"><span class="dot"></span>Hum a tune</button>
+          <label class="toggle" for="voice" id="voiceWrap" hidden><input type="checkbox" id="voice" checked>Read replies aloud</label>
+          <button type="submit" class="send" id="send">Send</button>
+        </div>
+      </form>
+    </aside>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/abcjs@6.7.2/dist/abcjs-basic-min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ---------- instruments ---------- */
+// lo/hi are sounding MIDI notes a real player can reach; max = notes at once.
+const INSTRUMENTS = [
+  { id: "fl1", name: "Flute 1", short: "Fl. 1", lo: 60, hi: 96, max: 1, clef: "treble", family: "flute", rec: true },
+  { id: "fl2", name: "Flute 2", short: "Fl. 2", lo: 60, hi: 93, max: 1, clef: "treble", family: "flute", rec: true },
+  { id: "ob", name: "Oboe", short: "Ob.", lo: 58, hi: 91, max: 1, clef: "treble", family: "oboe" },
+  { id: "cl", name: "Clarinet", short: "Cl.", lo: 50, hi: 91, max: 1, clef: "treble", family: "clarinet" },
+  { id: "hn", name: "Horn", short: "Hn.", lo: 53, hi: 77, max: 1, clef: "treble", family: "horn" },
+  { id: "timp", name: "Timpani", short: "Timp.", lo: 38, hi: 55, max: 1, clef: "bass", family: "timpani" },
+  { id: "hp", name: "Harp", short: "Hp.", lo: 55, hi: 96, max: 4, clef: "treble", family: "harp" },
+  { id: "vn1", name: "Violins I", short: "Vln. I", lo: 55, hi: 100, max: 2, clef: "treble", family: "strings" },
+  { id: "vn2", name: "Violins II", short: "Vln. II", lo: 55, hi: 93, max: 2, clef: "treble", family: "strings" },
+  { id: "va", name: "Violas", short: "Vla.", lo: 48, hi: 84, max: 2, clef: "alto", family: "strings" },
+  { id: "vc", name: "Cellos", short: "Vc.", lo: 36, hi: 76, max: 2, clef: "bass", family: "strings" },
+  { id: "cb", name: "Basses", short: "Cb.", lo: 28, hi: 60, max: 1, clef: "bass", family: "strings", written: 12 },
+];
+const INST = Object.fromEntries(INSTRUMENTS.map(i => [i.id, i]));
+const GROUPS = [["fl1", "fl2", "ob", "cl"], ["hn"], ["timp"], ["hp"], ["vn1", "vn2", "va", "vc", "cb"]];
+
+/* ---------- pitch spelling and keys ---------- */
+const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const KEYS = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7,
+  Am: 0, Em: 1, Bm: 2, "F#m": 3, "C#m": 4, "G#m": 5, "D#m": 6, "A#m": 7, Dm: -1, Gm: -2, Cm: -3, Fm: -4, Bbm: -5, Ebm: -6, Abm: -7 };
+function keyAccidentals(key) {
+  const n = KEYS[key] ?? 0, out = {};
+  "FCGDAEB".slice(0, Math.max(0, n)).split("").forEach(l => out[l] = 1);
+  "BEADGCF".slice(0, Math.max(0, -n)).split("").forEach(l => out[l] = -1);
+  return out;
+}
+function parseNote(s) {
+  const m = /^([A-Ga-g])(##|bb|#|b|x)?(-?\d)$/.exec(String(s).trim());
+  if (!m) return null;
+  const acc = { "#": 1, "##": 2, x: 2, b: -1, bb: -2 }[m[2]] || 0;
+  const letter = m[1].toUpperCase(), oct = Number(m[3]);
+  return { letter, acc, oct, midi: 12 * (oct + 1) + LETTER_PC[letter] + acc };
+}
+const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+function spell(midi, key) {
+  const names = (KEYS[key] ?? 0) < 0 ? FLAT_NAMES : SHARP_NAMES;
+  return names[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+}
+const noteText = p => p.letter + (p.acc > 0 ? "#".repeat(p.acc) : "b".repeat(-p.acc)) + p.oct;
+
+/* ---------- score: validate and repair what Claude writes ---------- */
+const DYN = ["pp", "p", "mp", "mf", "f", "ff"];
+const DYN_GAIN = { pp: 0.22, p: 0.34, mp: 0.48, mf: 0.62, f: 0.8, ff: 1 };
+function beatsPerBar(s) { return Number(String(s.meter).split("/")[0]) || 4; }
+
+function normalizeScore(raw) {
+  const fixes = [];
+  const s = {
+    title: String(raw?.title || "Untitled").slice(0, 80),
+    tempo: clamp(Math.round(Number(raw?.tempo) || 72), 30, 200),
+    meter: ["2/4", "3/4", "4/4"].includes(raw?.meter) ? raw.meter : "4/4",
+    key: raw?.key in KEYS ? raw.key : "C",
+    parts: {},
+  };
+  const bpb = beatsPerBar(s);
+  let moved = 0, trimmed = 0;
+  for (const [id, evs] of Object.entries(raw?.parts || {})) {
+    const inst = INST[id];
+    if (!inst || !Array.isArray(evs)) continue;
+    const out = [];
+    for (const e of evs) {
+      let d = Math.round((Number(e?.d) || 0) * 4) / 4;
+      if (d <= 0) continue;
+      const ev = { d };
+      const names = e.n === "r" || e.n == null ? [] : Array.isArray(e.n) ? e.n : [e.n];
+      let ps = names.map(parseNote).filter(Boolean);
+      if (ps.length > inst.max) { ps = ps.sort((a, b) => b.midi - a.midi).slice(0, inst.max); trimmed++; }
+      ps = ps.map(p => {
+        let q = { ...p };
+        while (q.midi < inst.lo) { q.oct++; q.midi += 12; moved++; }
+        while (q.midi > inst.hi) { q.oct--; q.midi -= 12; moved++; }
+        return q;
+      }).filter(q => q.midi >= inst.lo && q.midi <= inst.hi);
+      ev.n = ps.length ? ps.map(noteText) : "r";
+      if (DYN.includes(e.dyn)) ev.dyn = e.dyn;
+      if (e.hairpin === "cresc" || e.hairpin === "dim") ev.hairpin = e.hairpin;
+      if (e.slur === "start" || e.slur === "end") ev.slur = e.slur;
+      if (e.tie && ps.length) ev.tie = true;
+      if (["stac", "acc", "ten"].includes(e.art)) ev.art = e.art;
+      out.push(ev);
+    }
+    if (out.some(e => e.n !== "r")) s.parts[id] = out;
+  }
+  // every part fills whole bars and all parts end together
+  const len = id => s.parts[id].reduce((a, e) => a + e.d, 0);
+  const total = Math.max(bpb, ...Object.keys(s.parts).map(id => Math.ceil(len(id) / bpb - 1e-9) * bpb));
+  for (const id of Object.keys(s.parts)) { const gap = total - len(id); if (gap > 0) s.parts[id].push({ n: "r", d: gap }); }
+  if (moved) fixes.push(`moved ${moved} note${moved > 1 ? "s" : ""} by an octave to stay in the players' range`);
+  if (trimmed) fixes.push(`kept the top note of ${trimmed} chord${trimmed > 1 ? "s" : ""} written for one-note instruments`);
+  return { score: s, fixes, bars: total / bpb };
+}
+
+/* ---------- ABC notation for the score view ---------- */
+const UNITS = [16, 12, 8, 6, 4, 3, 2, 1]; // in 16ths: whole, dotted half, half, dotted quarter, quarter, dotted 8th, 8th, 16th
+function splitLen(n) { const out = []; for (const u of UNITS) while (n >= u) { out.push(u); n -= u; } return out; }
+function abcPitch(p, written, keyAcc, barAcc) {
+  const midiShift = written || 0;
+  const oct = p.oct + midiShift / 12;
+  const id = p.letter + oct;
+  const effective = id in barAcc ? barAcc[id] : (keyAcc[p.letter] || 0);
+  let mark = "";
+  if (p.acc !== effective) { mark = { 2: "^^", 1: "^", 0: "=", "-1": "_", "-2": "__" }[p.acc]; barAcc[id] = p.acc; }
+  let name = oct >= 5 ? p.letter.toLowerCase() : p.letter;
+  if (oct > 5) name += "'".repeat(oct - 5);
+  if (oct < 4) name += ",".repeat(4 - oct);
+  return mark + name;
+}
+function partAbc(id, evs, s) {
+  const inst = INST[id], keyAcc = keyAccidentals(s.key), barUnits = beatsPerBar(s) * 4;
+  const bars = [[]];
+  let pos = 0, barAcc = {}, inHairpin = null;
+  const closeHairpin = () => { if (inHairpin) { bars[bars.length - 1].push(`!${inHairpin})!`); inHairpin = null; } };
+  evs.forEach((e, i) => {
+    let units = Math.round(e.d * 4);
+    const ps = e.n === "r" ? [] : e.n.map(parseNote);
+    let first = true;
+    while (units > 0) {
+      const room = barUnits - pos, take = Math.min(units, room);
+      const pieces = splitLen(take);
+      pieces.forEach((u, k) => {
+        const bar = bars[bars.length - 1];
+        let pre = "";
+        if (first && k === 0) {
+          if (e.dyn) { closeHairpin(); pre += `!${e.dyn}!`; }
+          if (e.hairpin) { closeHairpin(); inHairpin = e.hairpin === "cresc" ? "crescendo" : "diminuendo"; pre += `!${inHairpin}(!`; }
+          if (ps.length && e.art === "stac") pre += ".";
+          if (ps.length && e.art === "acc") pre += "!>!";
+          if (ps.length && e.art === "ten") pre += "!tenuto!";
+          if (e.slur === "start" && ps.length) pre += "(";
+        }
+        let body;
+        if (!ps.length) body = "z" + u;
+        else {
+          const names = ps.map(p => abcPitch(p, inst.written, keyAcc, barAcc));
+          body = (names.length > 1 ? "[" + names.join("") + "]" : names[0]) + u;
+        }
+        const lastPiece = k === pieces.length - 1 && take === units;
+        let post = "";
+        if (ps.length && (!lastPiece || e.tie)) post += "-";
+        if (lastPiece && e.slur === "end" && ps.length) post += ")";
+        bar.push(pre + body + post);
+      });
+      units -= take; pos += take; first = false;
+      if (pos >= barUnits) { pos = 0; barAcc = {}; bars.push([]); }
+    }
+    if (i === evs.length - 1) closeHairpin();
+  });
+  if (!bars[bars.length - 1].length) bars.pop();
+  return bars.map(b => b.join(" "));
+}
+function toAbc(s, perLine) {
+  const ids = INSTRUMENTS.map(i => i.id).filter(id => s.parts[id]);
+  const head = [
+    "X:1", `T:${s.title.replace(/[\r\n]/g, " ")}`, `M:${s.meter}`, "L:1/16", `Q:1/4=${s.tempo}`,
+    "%%barnumbers 1", "%%stretchlast 1",
+  ];
+  const groups = GROUPS.map(g => g.filter(id => s.parts[id])).filter(g => g.length);
+  head.push("%%score " + groups.map(g => g.length > 1 ? "[" + g.join(" ") + "]" : g[0]).join(" "));
+  ids.forEach(id => head.push(`V:${id} clef=${INST[id].clef} name="${INST[id].name}" snm="${INST[id].short}"`));
+  head.push(`K:${s.key}`);
+  const bars = Object.fromEntries(ids.map(id => [id, partAbc(id, s.parts[id], s)]));
+  const n = Math.max(...ids.map(id => bars[id].length));
+  const body = [];
+  for (let b = 0; b < n; b += perLine) {
+    for (const id of ids) {
+      const chunk = bars[id].slice(b, b + perLine);
+      const end = b + perLine >= n ? " |]" : " |";
+      body.push(`[V:${id}] ` + chunk.join(" | ") + end);
+    }
+  }
+  return head.concat(body).join("\n");
+}
+
+/* ---------- state ---------- */
+const OPENING = {
+  title: "Rising flutes", tempo: 56, meter: "4/4", key: "D",
+  parts: {
+    fl1: [
+      { n: "D5", d: 2, dyn: "pp", hairpin: "cresc", slur: "start" }, { n: "E5", d: 2, slur: "end" },
+      { n: "F#5", d: 4 },
+      { n: "E5", d: 2, slur: "start" }, { n: "F#5", d: 2, slur: "end" },
+      { n: "G5", d: 4 },
+      { n: "F#5", d: 2, slur: "start" }, { n: "G5", d: 2, slur: "end" },
+      { n: "A5", d: 3 }, { n: "r", d: 1 },
+      { n: "G5", d: 2, slur: "start" }, { n: "A5", d: 2, slur: "end" },
+      { n: "B5", d: 4, dyn: "mp", hairpin: "cresc" },
+      { n: "A5", d: 2, slur: "start" }, { n: "B5", d: 2, slur: "end" },
+      { n: "C#6", d: 2, slur: "start" }, { n: "D6", d: 2, slur: "end" },
+      { n: "E6", d: 4, dyn: "mf" },
+      { n: "D6", d: 4, hairpin: "dim" },
+    ],
+    fl2: [
+      { n: "r", d: 4 }, { n: "r", d: 4 },
+      { n: "C#5", d: 2, dyn: "pp", hairpin: "cresc", slur: "start" }, { n: "D5", d: 2, slur: "end" },
+      { n: "E5", d: 4 },
+      { n: "D5", d: 2, slur: "start" }, { n: "E5", d: 2, slur: "end" },
+      { n: "F#5", d: 3 }, { n: "r", d: 1 },
+      { n: "E5", d: 2, slur: "start" }, { n: "F#5", d: 2, slur: "end" },
+      { n: "G5", d: 4, dyn: "mp", hairpin: "cresc" },
+      { n: "F#5", d: 2, slur: "start" }, { n: "G5", d: 2, slur: "end" },
+      { n: "A5", d: 2, slur: "start" }, { n: "B5", d: 2, slur: "end" },
+      { n: "C#6", d: 4, dyn: "mf" },
+      { n: "A5", d: 4, hairpin: "dim" },
+    ],
+  },
+};
+const OPENING_CHAT = [
+  { who: "you", text: "Start off with just flutes at the beginning, with a slow climb." },
+  { who: "claude", text: "Here's the opening: two flutes alone in D major at a slow 56. Flute 1 climbs two steps up and one back, from D up to a high E, and Flute 2 joins a third below in bar 3. They grow from pianissimo to mezzo-forte, with a breath in bar 6. Press Play to hear it." },
+];
+
+const STORE = "booth.orchestra.v1";
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+let score = normalizeScore(saved?.score || OPENING).score;
+let chat = Array.isArray(saved?.chat) ? saved.chat : OPENING_CHAT.slice();
+const history = [];
+let hummed = null; // the tune just hummed, also kept in tunes
+let tunes = Array.isArray(saved?.tunes) ? saved.tunes : [];
+const tuneText = evs => evs.map(e => `${e.n === "r" ? "rest" : e.n} ${e.d}`).join(", ");
+
+// Saved in this browser, and in your private space on Claude when signed in, so it follows you between devices.
+const cloud = { db: null, path: null, ready: false, busy: {}, again: {} };
+function persist() {
+  try { localStorage.setItem(STORE, JSON.stringify({ score, chat: chat.slice(-40), tunes, at: Date.now() })); } catch (e) {}
+  cloudSave("session", { score: JSON.stringify(score), chat: JSON.stringify(chat.slice(-40)), at: Date.now() });
+}
+async function cloudSave(id, data) {
+  if (!cloud.ready) return;
+  if (cloud.busy[id]) { cloud.again[id] = data; return; }
+  cloud.busy[id] = true;
+  try { await cloud.db.doc(`${cloud.path}/${id}`).set(data); } catch (e) {}
+  cloud.busy[id] = false;
+  if (cloud.again[id]) { const d = cloud.again[id]; cloud.again[id] = null; cloudSave(id, d); }
+}
+const saveTune = t => cloudSave(t.id, { kind: "tune", name: t.name, events: JSON.stringify(t.events), tempo: t.tempo, created: t.created });
+async function cloudDelete(id) { if (cloud.ready) try { await cloud.db.doc(`${cloud.path}/${id}`).delete(); } catch (e) {} }
+(async () => {
+  try {
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!db || !user) return;
+    const uid = await user.id();
+    if (!uid) return;
+    cloud.db = db; cloud.path = `data/users/${uid}`;
+    const snap = await db.collection(cloud.path).get();
+    const docs = snap.docs || [];
+    const seen = new Set(tunes.map(t => t.id));
+    let changed = false;
+    for (const d of docs) {
+      const v = d.data();
+      if (v.kind === "tune" && !seen.has(d.id)) {
+        try { tunes.push({ id: d.id, name: v.name, events: JSON.parse(v.events), tempo: v.tempo, created: v.created }); changed = true; } catch (e) {}
+      }
+      if (d.id === "session" && v.score && (!saved || (saved.at || 0) < v.at) && !history.length) {
+        try { score = normalizeScore(JSON.parse(v.score)).score; chat = JSON.parse(v.chat || "[]"); $("log").textContent = ""; chat.forEach(m => addMsg(m.who, m.text, false)); changed = true; } catch (e) {}
+      }
+    }
+    tunes.sort((a, b) => a.created - b.created);
+    cloud.ready = true;
+    // anything only in this browser goes up too
+    const inCloud = new Set(docs.map(d => d.id));
+    tunes.filter(t => !inCloud.has(t.id)).forEach(saveTune);
+    if (changed) { render(); renderTunes(); }
+  } catch (e) {}
+})();
+
+/* ---------- drawing the score ---------- */
+let perLine = 4, totalBars = 12;
+function barsPerLine() { const w = $("score").clientWidth; return w >= 760 ? 4 : w >= 480 ? 3 : 2; }
+function render() {
+  perLine = barsPerLine();
+  totalBars = Math.round(Object.values(score.parts)[0]?.reduce((a, e) => a + e.d, 0) / beatsPerBar(score)) || 1;
+  $("title").textContent = score.title;
+  $("tempoMark").textContent = `♩ = ${score.tempo}`;
+  $("keyMark").textContent = (score.key.endsWith("m") ? score.key.slice(0, -1) + " minor" : score.key + " major") + " · concert pitch";
+  $("tempo").value = score.tempo;
+  $("status").textContent = player.playing ? $("status").textContent : `Bar 1 of ${totalBars}`;
+  if (!window.ABCJS) { $("score").innerHTML = '<p class="loading">The notation library did not load, so the score cannot be drawn. Playback still works.</p>'; }
+  else {
+    const abc = toAbc(score, perLine);
+    try {
+      ABCJS.renderAbc("score", abc, { add_classes: true, staffwidth: Math.max(280, $("score").clientWidth - 16), paddingleft: 0, paddingright: 0, paddingtop: 0, scale: 1 });
+      const t = $("score").querySelector(".abcjs-title"); if (t) t.remove();
+    } catch (e) { $("score").textContent = "The score could not be drawn: " + e.message; }
+  }
+  $("roster").innerHTML = INSTRUMENTS.filter(i => score.parts[i.id]).map(i =>
+    `<span><b>${esc(i.name)}</b> ${i.rec ? '<span class="rec">recorded</span>' : "synth"}</span>`).join("");
+  $("undo").disabled = !history.length;
+}
+let lastW = 0;
+new ResizeObserver(() => { const w = $("score").clientWidth; if (Math.abs(w - lastW) > 40) { lastW = w; render(); } }).observe($("score"));
+
+/* ---------- audio ---------- */
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const master = ctx.createGain();
+master.gain.value = 0.9;
+const dry = ctx.createGain(), wet = ctx.createGain(), verb = ctx.createConvolver();
+dry.gain.value = 0.78; wet.gain.value = 0.42;
+const bus = ctx.createGain();
+bus.connect(dry).connect(master);
+bus.connect(verb).connect(wet).connect(master);
+master.connect(ctx.destination);
+// a concert-hall tail: decaying stereo noise
+{
+  const len = Math.floor(ctx.sampleRate * 3.2), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * (i < 400 ? i / 400 : 1); }
+  verb.buffer = ir;
+}
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const wake = () => { if (ctx.state !== "running") ctx.resume(); };
+
+// recorded flutes: sustained (with vibrato) and staccato, a sample every 3–4 semitones
+const SUS = [60, 64, 69, 72, 76, 81, 84, 88, 93, 96], STAC = [69, 72, 76, 81, 84, 88, 93, 96];
+const samples = { sus: new Map(), stac: new Map() };
+let loaded = 0;
+const toLoad = SUS.length + STAC.length;
+async function loadSample(kind, m) {
+  try {
+    const r = await fetch(`samples/flute-${kind}-${m}.mp3`);
+    if (!r.ok) throw new Error(r.status);
+    samples[kind].set(m, await ctx.decodeAudioData(await r.arrayBuffer()));
+  } catch (e) {}
+  loaded++;
+  $("loadNote").textContent = loaded < toLoad ? `Loading the recorded flutes… ${loaded} of ${toLoad}`
+    : samples.sus.size ? "Flutes are recorded samples (VSCO 2 Community Edition, CC0). Other instruments are synthesized for now."
+    : "The flute recordings didn't load, so a synthesized flute is standing in.";
+}
+SUS.forEach(m => loadSample("sus", m));
+STAC.forEach(m => loadSample("stac", m));
+function nearest(map, m) { let best = null; for (const k of map.keys()) if (best === null || Math.abs(k - m) < Math.abs(best - m)) best = k; return best; }
+
+const voices = new Set(); // running notes, so Stop can silence them
+function track(nodes, end) { const v = { nodes, end }; voices.add(v); setTimeout(() => voices.delete(v), (end - ctx.currentTime) * 1000 + 600); return v; }
+
+function envelope(g, T, D, g0, g1, attack, release) {
+  g.gain.setValueAtTime(0, T);
+  g.gain.linearRampToValueAtTime(g0, T + attack);
+  g.gain.linearRampToValueAtTime(g1, Math.max(T + attack + 0.01, T + D));
+  g.gain.setTargetAtTime(0, T + D, release / 3);
+}
+
+function playFlute(m, T, D, g0, g1, art, dest) {
+  const short = art === "stac" || D < 0.28;
+  const map = short && samples.stac.size ? samples.stac : samples.sus;
+  const k = nearest(map, m);
+  if (k === null) return synthVoice("flute", m, T, D, g0, g1, art, dest);
+  const buf = map.get(k), rate = Math.pow(2, (m - k) / 12), segLen = buf.duration / rate;
+  const out = ctx.createGain();
+  out.connect(dest);
+  const lift = 0.75 + 0.25 * clamp((m - 60) / 36, 0, 1); // low flute notes are naturally softer
+  const end = T + (short ? Math.min(D, segLen) : D);
+  envelope(out, T, end - T, g0 * lift, (short ? g0 : g1) * lift, short ? 0.005 : 0.03, short ? 0.12 : 0.28);
+  const nodes = [out];
+  // longer than the recording: overlap fresh copies from 1s in, crossfading
+  let t = T, offset = 0, first = true;
+  while (t < end + 0.4) {
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = buf; s.playbackRate.value = rate;
+    s.connect(g).connect(out);
+    const avail = segLen - offset / rate;
+    const segEnd = t + avail;
+    g.gain.setValueAtTime(first ? 1 : 0, t);
+    if (!first) g.gain.linearRampToValueAtTime(1, t + 0.5);
+    const more = segEnd < end + 0.4;
+    if (more) { g.gain.setValueAtTime(1, segEnd - 0.6); g.gain.linearRampToValueAtTime(0, segEnd - 0.1); }
+    s.start(t, offset);
+    s.stop(Math.min(segEnd, end + 0.6));
+    nodes.push(s);
+    if (!more) break;
+    t = segEnd - 0.6; offset = 1.0; first = false;
+  }
+  track(nodes, end + 0.6);
+}
+
+// Synthesized sections until more recordings are added.
+function synthVoice(family, m, T, D, g0, g1, art, dest) {
+  const out = ctx.createGain(), f = ctx.createBiquadFilter();
+  f.type = "lowpass";
+  f.connect(out).connect(dest);
+  const nodes = [out];
+  const osc = (type, freq, detune = 0, amt = 1) => {
+    const o = ctx.createOscillator(), a = ctx.createGain();
+    o.type = type; o.frequency.value = freq; o.detune.value = detune; a.gain.value = amt;
+    o.connect(a).connect(f); nodes.push(o); return o;
+  };
+  const vibrato = (os, rate, cents, delay) => {
+    const l = ctx.createOscillator(), lg = ctx.createGain();
+    l.frequency.value = rate; lg.gain.setValueAtTime(0, T); lg.gain.linearRampToValueAtTime(cents, T + delay + 0.3);
+    l.connect(lg); os.forEach(o => lg.connect(o.detune)); l.start(T); nodes.push(l); return l;
+  };
+  const hz = mtof(m);
+  let attack = 0.04, release = 0.25, level = 0.3, end = T + D, os = [];
+  if (family === "strings") {
+    os = [osc("sawtooth", hz, -7, 0.5), osc("sawtooth", hz, 6, 0.5), osc("sawtooth", hz, 0, 0.4)];
+    f.frequency.value = clamp(hz * 5, 900, 5200); f.Q.value = 0.5;
+    vibrato(os, 5.3, 9, 0.25);
+    attack = art === "stac" ? 0.02 : 0.16; release = 0.35; level = 0.16;
+  } else if (family === "oboe") {
+    os = [osc("square", hz, 0, 0.5), osc("sawtooth", hz, 3, 0.4)];
+    f.frequency.value = 2600; f.Q.value = 2.5;
+    vibrato(os, 5.6, 7, 0.2); level = 0.14;
+  } else if (family === "clarinet") {
+    os = [osc("square", hz, 0, 0.6), osc("triangle", hz, 0, 0.5)];
+    f.frequency.value = 1900; f.Q.value = 0.8; level = 0.15;
+  } else if (family === "horn") {
+    os = [osc("sawtooth", hz, 0, 0.6), osc("sawtooth", hz, 5, 0.4)];
+    f.frequency.setValueAtTime(500, T); f.frequency.linearRampToValueAtTime(400 + 1200 * g1, T + D);
+    attack = 0.09; release = 0.3; level = 0.2;
+  } else if (family === "harp") {
+    os = [osc("triangle", hz, 0, 0.8), osc("sine", hz * 2, 0, 0.25)];
+    f.frequency.value = 3800;
+    out.gain.setValueAtTime(0, T); out.gain.linearRampToValueAtTime(0.34 * g0, T + 0.004); out.gain.exponentialRampToValueAtTime(0.0005, T + 2.4);
+    os.forEach(o => { o.start(T); o.stop(T + 2.5); });
+    return track(nodes, T + 2.5);
+  } else if (family === "timpani") {
+    os = [osc("sine", hz, 0, 1), osc("sine", hz * 1.5, 0, 0.3)];
+    f.frequency.value = 900;
+    out.gain.setValueAtTime(0, T); out.gain.linearRampToValueAtTime(0.7 * g0, T + 0.006); out.gain.exponentialRampToValueAtTime(0.0008, T + 1.8);
+    const n = ctx.createBufferSource(), nb = ctx.createBuffer(1, ctx.sampleRate * 0.1, ctx.sampleRate), nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
+    n.buffer = nb; n.connect(f); n.start(T); nodes.push(n);
+    os.forEach(o => { o.start(T); o.stop(T + 1.9); });
+    return track(nodes, T + 1.9);
+  } else { // flute stand-in
+    os = [osc("sine", hz, 0, 0.8), osc("triangle", hz, 0, 0.2)];
+    f.frequency.value = 6000; vibrato(os, 5, 8, 0.3); level = 0.2;
+  }
+  if (art === "stac") { end = T + Math.min(D, 0.18); release = 0.08; }
+  envelope(out, T, end - T, level * g0, level * (art === "stac" ? g0 : g1), attack, release);
+  os.forEach(o => { o.start(T); o.stop(end + release * 2 + 0.1); });
+  return track(nodes, end + release * 2);
+}
+
+function playNote(id, m, T, D, g0, g1, art) {
+  const inst = INST[id];
+  const pan = ctx.createStereoPanner();
+  pan.pan.value = { fl1: -0.25, fl2: -0.1, ob: 0.1, cl: 0.25, hn: -0.4, timp: 0.35, hp: -0.6, vn1: -0.55, vn2: -0.25, va: 0.2, vc: 0.45, cb: 0.6 }[id] || 0;
+  pan.connect(bus);
+  if (inst.family === "flute") playFlute(m, T, D, g0, g1, art, pan);
+  else synthVoice(inst.family, m, T, D, g0, g1, art, pan);
+}
+
+/* ---------- turning the score into timed notes ---------- */
+function levelsFor(evs) {
+  // dynamic level at any beat, following dyn marks and hairpins
+  const marks = [], pins = [];
+  let b = 0;
+  for (const e of evs) { if (e.dyn) marks.push({ b, g: DYN_GAIN[e.dyn] }); if (e.hairpin) pins.push({ b, type: e.hairpin }); b += e.d; }
+  const total = b;
+  const at = x => { let g = DYN_GAIN.mp; for (const m of marks) if (m.b <= x + 1e-9) g = m.g; return g; };
+  return x => {
+    const pin = pins.filter(p => p.b <= x + 1e-9).pop();
+    if (pin) {
+      const next = marks.find(m => m.b > pin.b + 1e-9);
+      const endB = next ? next.b : total;
+      if (x < endB) {
+        const from = at(pin.b), to = next ? next.g : clamp(from + (pin.type === "cresc" ? 0.18 : -0.18), 0.12, 1);
+        return from + (to - from) * clamp((x - pin.b) / (endB - pin.b), 0, 1);
+      }
+    }
+    return at(x);
+  };
+}
+function timeline(s) {
+  const out = [];
+  for (const [id, evs] of Object.entries(s.parts)) {
+    const lv = levelsFor(evs);
+    let b = 0, tieFrom = null;
+    evs.forEach(e => {
+      if (e.n !== "r") {
+        const ms = e.n.map(n => parseNote(n).midi);
+        if (tieFrom) tieFrom.d += e.d, tieFrom.g1 = lv(b + e.d);
+        else out.push({ id, ms, b, d: e.d, g0: lv(b), g1: lv(b + e.d), art: e.art });
+        tieFrom = e.tie ? (tieFrom || out[out.length - 1]) : null;
+      } else tieFrom = null;
+      b += e.d;
+    });
+  }
+  return out.sort((a, b) => a.b - b.b);
+}
+
+/* ---------- transport ---------- */
+const player = { playing: false, events: [], i: 0, t0: 0, spb: 1, endB: 0, timer: 0, raf: 0, bar: -1, loop: false };
+function start(fromBar = 0) {
+  wake();
+  stopAll(true);
+  const s = score;
+  player.spb = 60 / s.tempo;
+  player.events = timeline(s);
+  player.endB = totalBars * beatsPerBar(s);
+  const fromB = fromBar * beatsPerBar(s);
+  player.i = player.events.findIndex(e => e.b >= fromB);
+  if (player.i < 0) player.i = player.events.length;
+  player.t0 = ctx.currentTime + 0.12 - fromB * player.spb;
+  player.playing = true;
+  master.gain.cancelScheduledValues(ctx.currentTime);
+  master.gain.setValueAtTime(0.9, ctx.currentTime);
+  $("play").textContent = "Pause"; $("play").setAttribute("aria-pressed", "true");
+  player.timer = setInterval(tick, 25);
+  tick();
+  cancelAnimationFrame(player.raf);
+  player.raf = requestAnimationFrame(follow);
+}
+function tick() {
+  const now = ctx.currentTime, p = player;
+  while (p.i < p.events.length && p.t0 + p.events[p.i].b * p.spb < now + 0.3) {
+    const e = p.events[p.i++], T = Math.max(now, p.t0 + e.b * p.spb), D = e.d * p.spb;
+    e.ms.forEach((m, k) => playNote(e.id, m, T + (INST[e.id].family === "harp" ? k * 0.03 : 0), D, e.g0, e.g1, e.art));
+  }
+  if (now > p.t0 + p.endB * p.spb) { if (p.loop) start(0); else stopAll(false); }
+}
+let pausedBar = 0;
+function stopAll(keepUi) {
+  clearInterval(player.timer);
+  const now = ctx.currentTime;
+  for (const v of voices) for (const n of v.nodes) {
+    if (n instanceof GainNode) { n.gain.cancelScheduledValues(now); n.gain.setTargetAtTime(0, now, 0.04); }
+    else if (n.stop) try { n.stop(now + 0.2); } catch (e) {}
+  }
+  voices.clear();
+  player.playing = false;
+  if (!keepUi) {
+    cancelAnimationFrame(player.raf);
+    $("play").textContent = "Play"; $("play").setAttribute("aria-pressed", "false");
+    highlight(-1);
+  }
+}
+function follow() {
+  if (!player.playing) return;
+  const b = Math.floor((ctx.currentTime - player.t0) / player.spb / beatsPerBar(score));
+  if (b !== player.bar && b >= 0 && b < totalBars) {
+    highlight(b);
+    $("status").textContent = `Bar ${b + 1} of ${totalBars}`;
+  }
+  player.raf = requestAnimationFrame(follow);
+}
+function highlight(b) {
+  player.bar = b;
+  document.querySelectorAll("#score .now").forEach(el => el.classList.remove("now"));
+  if (b < 0) return;
+  const line = Math.floor(b / perLine), m = b % perLine;
+  document.querySelectorAll(`#score .abcjs-l${line}.abcjs-m${m}`).forEach(el => el.classList.add("now"));
+}
+$("play").addEventListener("click", () => {
+  if (player.playing) { pausedBar = Math.max(0, player.bar); stopAll(false); $("status").textContent = `Paused at bar ${pausedBar + 1}`; }
+  else start(pausedBar >= totalBars ? 0 : pausedBar);
+});
+$("stop").addEventListener("click", () => { pausedBar = 0; stopAll(false); $("status").textContent = `Bar 1 of ${totalBars}`; });
+$("loop").addEventListener("click", e => { player.loop = !player.loop; e.currentTarget.setAttribute("aria-pressed", String(player.loop)); });
+$("tempo").addEventListener("change", () => {
+  const t = clamp(Math.round(Number($("tempo").value) || score.tempo), 30, 200);
+  if (t === score.tempo) return;
+  history.push(score);
+  score = { ...score, tempo: t };
+  persist(); render();
+  if (player.playing) start(Math.max(0, player.bar));
+});
+$("undo").addEventListener("click", () => {
+  if (!history.length) return;
+  score = history.pop();
+  addMsg("sys", "Undid the last change.");
+  persist(); render();
+});
+$("copyAbc").addEventListener("click", async e => {
+  const btn = e.currentTarget, abc = toAbc(score, 4);
+  try { await navigator.clipboard.writeText(abc); btn.textContent = "Copied"; }
+  catch (err) { btn.textContent = "Copy blocked here"; }
+  setTimeout(() => btn.textContent = "Copy notation (ABC)", 1800);
+});
+
+/* ---------- conversation ---------- */
+function addMsg(who, text, save = true) {
+  if (save) { chat.push({ who, text }); persist(); }
+  const d = document.createElement("div");
+  d.className = "msg " + who;
+  if (who !== "sys") { const w = document.createElement("span"); w.className = "who"; w.textContent = who === "you" ? "You" : "Claude"; d.append(w); }
+  d.append(document.createTextNode(text));
+  $("log").append(d);
+  $("log").scrollTop = $("log").scrollHeight;
+  return d;
+}
+chat.forEach(m => addMsg(m.who, m.text, false));
+
+const ROSTER_TEXT = INSTRUMENTS.map(i => `- ${i.id}: ${i.name}, ${spell(i.lo, "C")} to ${spell(i.hi, "C")}, up to ${i.max} note${i.max > 1 ? "s" : ""} at once${i.rec ? " (recorded samples)" : ""}`).join("\n");
+function prompt(text) {
+  const recent = chat.slice(-12).map(m => `${m.who === "you" ? "Person" : m.who === "claude" ? "You" : "Note"}: ${m.text}`).join("\n");
+  return `You are the composer and orchestrator inside Booth Orchestra, a web app where a person describes music in plain words and you write it as an orchestral score that real musicians could play. The app shows your score as sheet music and plays it.
+
+Answer with ONLY a JSON object: {"reply": string, "score": Score}
+- reply: 1 to 3 short, warm sentences in plain words, read aloud to the person. Say what you wrote: which instruments, which bars, and the feel. No note lists, no JSON, no jargon without a short explanation.
+- score: the WHOLE updated score, not just the changes. Keep everything the person did not ask to change exactly as it is.
+
+Score: {"title": string, "tempo": quarter-note beats per minute 30-200, "meter": "2/4" | "3/4" | "4/4", "key": one of ${Object.keys(KEYS).join(", ")}, "parts": {"<instrument id>": [Event, ...]}}
+Event: {"n": "D5" or "r" (rest) or ["D4","F#4","A4"] (notes together), "d": beats (quarter note = 1; use multiples of 0.25), optional "dyn": "pp"|"p"|"mp"|"mf"|"f"|"ff", optional "hairpin": "cresc"|"dim" (gradual change from this note until the part's next dyn), optional "slur": "start"|"end", optional "tie": true (tie into the next note, same pitch), optional "art": "stac"|"acc"|"ten"}
+Notes are a letter, optional # or b, and an octave number; C4 is middle C. Spell notes correctly for the key. Write in concert pitch.
+
+Instruments (id: name, sounding range):
+${ROSTER_TEXT}
+
+Write music a real player could perform:
+- Keep every part inside its range, mostly in the comfortable middle.
+- Winds and horn play one note at a time and must breathe: give them a short rest at least every 4 to 8 bars of playing.
+- Strings: at most 2 notes at once. Harp: up to 4. Timpani: single notes.
+- In every part, the beats in each bar add up exactly to the meter, and all parts are the same length: fill silence with rests.
+- Put a dyn on each part's first note, and use hairpins for swells.
+- New material normally goes after the existing bars. If the person says "underneath", "with" or "at bar N", write into those bars.
+- Only use the instrument ids above. If asked for something not available (such as singers, piano or electronic sounds), say so in reply, suggest the closest instrument, and keep the score as it is unless you use that alternative.
+
+Current score:
+${JSON.stringify(score)}
+${tunes.length ? `\nThe person's own saved tunes (hummed or pasted; notes and beats). They are the composer: when they refer to a tune, use its notes and rhythm faithfully, moving it by whole octaves to suit the instrument, and harmonise or develop it only as they ask.\n${tunes.map(t => `- "${t.name}": ${tuneText(t.events)}`).join("\n")}\n` : ""}${hummed ? `\nThey just hummed "${hummed.name}". If they don't say which tune or where, use that one, on fl1, after the existing bars.\n` : ""}
+Conversation so far:
+${recent}
+
+The person now says: ${JSON.stringify(text)}`;
+}
+
+let sample = null, tts = null, busy = false;
+(async () => { try { sample = await claude.use("sample"); } catch (e) {} if (!sample) $("send").title = "Talking to Claude isn't available in this view."; })();
+(async () => { try { tts = await claude.use("tts"); } catch (e) {} $("voiceWrap").hidden = !tts; })();
+
+async function ask(text) {
+  if (busy || !text.trim()) return;
+  if (!sample) { addMsg("sys", "Talking to Claude isn't available in this view. Open the page on claude.ai to use it."); return; }
+  busy = true; $("send").disabled = true;
+  addMsg("you", text);
+  const wait = addMsg("claude", "Writing…", false);
+  wait.classList.add("thinking");
+  try {
+    const res = await sample.json(prompt(text), { modelTier: "default", cache: false });
+    if (!res || typeof res !== "object" || !res.score) throw { message: "Claude's answer didn't include a score." };
+    const { score: next, fixes } = normalizeScore(res.score);
+    if (!Object.keys(next.parts).length) throw { message: "The new score had no notes in it." };
+    history.push(score);
+    score = next;
+    hummed = null; renderHum();
+    wait.remove();
+    const reply = String(res.reply || "Done.");
+    addMsg("claude", reply + (fixes.length ? ` (I also ${fixes.join(" and ")}.)` : ""));
+    persist(); render();
+    if (tts && $("voice").checked) tts.speak(reply).catch(() => {});
+    if (player.playing) start(Math.max(0, player.bar));
+  } catch (err) {
+    wait.remove();
+    const code = err?.code;
+    addMsg("sys", code === "not_granted" ? "Claude wasn't allowed to answer here, so the score is unchanged."
+      : code === "rate_limited" ? "Too many requests just now. Wait a moment and send it again."
+      : "That didn't work: " + (err?.message || "unknown error") + " The score is unchanged.");
+  } finally { busy = false; $("send").disabled = false; }
+}
+$("compose").addEventListener("submit", e => {
+  e.preventDefault();
+  wake();
+  const text = $("msg").value.trim() || (hummed ? "Use the melody I just hummed." : "");
+  if (!text) return;
+  $("msg").value = "";
+  ask(text);
+});
+$("msg").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("compose").requestSubmit(); } });
+$("ideas").addEventListener("click", e => { const b = e.target.closest("button[data-say]"); if (b) { wake(); ask(b.dataset.say); } });
+
+/* ---------- speaking (dictation) ---------- */
+let dict = null, dictating = false;
+(async () => {
+  try { dict = await claude.use("dictation"); } catch (e) {}
+  if (!dict) return;
+  $("speak").hidden = false;
+  let base = "";
+  dict.onPartial(({ text }) => { $("msg").value = (base + " " + text).trim(); });
+  dict.onFinal(({ text }) => { base = (base + " " + text).trim(); $("msg").value = base; });
+  dict.onState(({ state }) => {
+    dictating = state === "listening";
+    $("speak").setAttribute("aria-pressed", String(dictating));
+    $("speak").lastChild.textContent = dictating ? "Listening… tap to stop" : "Speak";
+    if (!dictating && base) { const t = base; base = ""; $("msg").value = ""; ask(t); }
+  });
+  $("speak").addEventListener("click", () => {
+    wake();
+    if (dictating) { dict.stop().catch(() => {}); return; }
+    base = $("msg").value.trim();
+    if (tts) tts.stop?.();
+    dict.start().catch(err => { if (err?.code === "not_granted") { $("speak").hidden = true; addMsg("sys", "Speaking isn't allowed here. You can still type."); } });
+  });
+})();
+
+/* ---------- humming a melody ---------- */
+let hum = null;
+function detectPitch(buf, sr) {
+  let rms = 0;
+  for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  if (Math.sqrt(rms / buf.length) < 0.012) return null;
+  const minLag = Math.floor(sr / 1100), maxLag = Math.floor(sr / 75), n = buf.length - maxLag;
+  const nac = new Float32Array(maxLag + 2);
+  let best = 0;
+  for (let lag = minLag; lag <= maxLag + 1; lag++) {
+    let ab = 0, aa = 0, bb = 0;
+    for (let i = 0; i < n; i++) { const a = buf[i], b = buf[i + lag]; ab += a * b; aa += a * a; bb += b * b; }
+    nac[lag] = ab / Math.sqrt(aa * bb || 1);
+    if (nac[lag] > best) best = nac[lag];
+  }
+  if (best < 0.75) return null;
+  // the first strong peak is the fundamental (avoids octave errors)
+  for (let lag = minLag + 1; lag <= maxLag; lag++) {
+    if (nac[lag] > 0.88 * best && nac[lag] >= nac[lag - 1] && nac[lag] >= nac[lag + 1]) {
+      const a = nac[lag - 1], b = nac[lag], c = nac[lag + 1], shift = (a - c) / (2 * (a - 2 * b + c) || 1);
+      return sr / (lag + shift);
+    }
+  }
+  return null;
+}
+function click(T, accent) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = accent ? 1600 : 1100;
+  g.gain.setValueAtTime(0.0001, T); g.gain.exponentialRampToValueAtTime(0.25, T + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, T + 0.06);
+  o.connect(g).connect(master); o.start(T); o.stop(T + 0.08);
+}
+function framesToEvents(frames, spb) {
+  const sm = frames.map((f, i) => {
+    if (f.m == null) return null;
+    const w = frames.slice(Math.max(0, i - 2), i + 3).map(x => x.m).filter(x => x != null).sort((a, b) => a - b);
+    return w.length >= 3 ? w[w.length >> 1] : null;
+  });
+  const segs = [];
+  let cur = null;
+  sm.forEach((m, i) => {
+    const t = frames[i].t;
+    if (m == null) { if (cur) { segs.push(cur); cur = null; } return; }
+    if (cur && Math.abs(m - cur.ref) < 0.75) { cur.ps.push(m); cur.end = t; }
+    else { if (cur) segs.push(cur); cur = { start: t, end: t, ps: [m], ref: m }; }
+    if (cur) cur.ref = cur.ps.slice().sort((a, b) => a - b)[cur.ps.length >> 1];
+  });
+  if (cur) segs.push(cur);
+  const notes = segs.filter(s => s.end - s.start >= 0.12).map(s => ({
+    midi: Math.round(s.ps.slice().sort((a, b) => a - b)[s.ps.length >> 1]),
+    b0: Math.round(s.start / spb * 2) / 2, b1: Math.round((s.end + 0.05) / spb * 2) / 2,
+  }));
+  const clean = [];
+  for (const n of notes) {
+    const last = clean[clean.length - 1];
+    if (last && n.b0 < last.b1) n.b0 = last.b1;
+    if (n.b1 - n.b0 < 0.5) n.b1 = n.b0 + 0.5;
+    if (last && last.midi === n.midi && n.b0 <= last.b1) { last.b1 = n.b1; continue; }
+    clean.push(n);
+  }
+  if (!clean.length) return [];
+  // move into the flute's sweet spot by octaves
+  const med = clean.map(n => n.midi).sort((a, b) => a - b)[clean.length >> 1];
+  let shift = 0;
+  while (med + shift < 70) shift += 12;
+  while (med + shift > 86) shift -= 12;
+  const evs = [];
+  let b = clean[0].b0 >= 4 ? Math.floor(clean[0].b0) : 0;
+  for (const n of clean) {
+    if (n.b0 > b) evs.push({ n: "r", d: n.b0 - b });
+    evs.push({ n: spell(clamp(n.midi + shift, 60, 96), score.key), d: n.b1 - n.b0 });
+    b = n.b1;
+  }
+  while (evs.length && evs[0].n === "r") evs.shift();
+  return evs;
+}
+async function startHum() {
+  wake();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (err) {
+    addMsg("sys", err?.name === "NotFoundError" ? "No microphone was found." : "The microphone isn't available here, so humming can't be used in this view. You can still type or speak your idea.");
+    return;
+  }
+  if (player.playing) stopAll(false);
+  const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
+  an.fftSize = 2048; src.connect(an);
+  const spb = 60 / score.tempo, bpb = beatsPerBar(score), buf = new Float32Array(an.fftSize);
+  const t0 = ctx.currentTime + 0.1 + bpb * spb; // one bar of count-in clicks
+  for (let i = 0; i < bpb * 9; i++) click(ctx.currentTime + 0.1 + i * spb, i % bpb === 0);
+  hum = { stream, frames: [], t0, timer: 0 };
+  $("humBtn").setAttribute("aria-pressed", "true");
+  $("humBtn").lastChild.textContent = "Stop humming";
+  showHum(`<strong>Count-in…</strong> Start humming on the next bar. The clicks keep time at ♩=${score.tempo}.`);
+  hum.timer = setInterval(() => {
+    const t = ctx.currentTime - t0;
+    an.getFloatTimeDomainData(buf);
+    const f = detectPitch(buf, ctx.sampleRate);
+    if (t < 0) return;
+    const m = f ? 69 + 12 * Math.log2(f / 440) : null;
+    hum.frames.push({ t, m });
+    showHum(`<strong>Listening</strong> · bar ${Math.floor(t / spb / bpb) + 1}${m != null ? ` · ${esc(spell(Math.round(m), score.key))}` : ""}`);
+    if (t > bpb * 8 * spb) stopHum();
+  }, 30);
+}
+function stopHum() {
+  if (!hum) return;
+  clearInterval(hum.timer);
+  hum.stream.getTracks().forEach(t => t.stop());
+  const evs = framesToEvents(hum.frames, 60 / score.tempo);
+  hum = null;
+  $("humBtn").setAttribute("aria-pressed", "false");
+  $("humBtn").lastChild.textContent = "Hum a tune";
+  if (!evs.length) { hummed = null; showHum("<strong>No notes heard.</strong> Try humming a little louder, close to the mic."); return; }
+  hummed = { id: "tune-" + Date.now(), name: `Tune ${tunes.length + 1}`, events: evs, tempo: score.tempo, created: Date.now() };
+  tunes.push(hummed); saveTune(hummed); persist(); renderTunes();
+  renderHum();
+}
+function showHum(html) { $("hum").hidden = false; $("hum").innerHTML = html; }
+function renderHum() {
+  if (!hummed) { $("hum").hidden = true; return; }
+  const notes = hummed.events.filter(e => e.n !== "r").map(e => e.n).join(" ");
+  showHum(`<strong>Your tune</strong> · ${hummed.events.filter(e => e.n !== "r").length} notes
+    <span class="notes">${esc(notes)}</span>
+    <button type="button" data-h="play">Play it</button>
+    <button type="button" data-h="add">Add to the score</button>
+    <button type="button" data-h="claude">Ask Claude to use it</button>
+    <button type="button" data-h="drop">Close</button>
+    <span style="flex-basis:100%;font-size:13px">Saved as “${esc(hummed.name)}” in My tunes.</span>`);
+}
+$("hum").addEventListener("click", e => {
+  const act = e.target.closest("button[data-h]")?.dataset.h;
+  if (!act || !hummed) return;
+  wake();
+  if (act === "play") playTune(hummed);
+  else if (act === "add") addTune(hummed, "fl1");
+  else if (act === "claude") {
+    $("msg").value = $("msg").value || `Use ${hummed.name} for the flutes, and harmonise it.`;
+    $("msg").focus();
+  } else { hummed = null; renderHum(); }
+});
+
+/* ---------- my tunes ---------- */
+function fitTo(evs, id) {
+  const inst = INST[id], ms = evs.filter(e => e.n !== "r").map(e => parseNote(e.n).midi).sort((a, b) => a - b);
+  if (!ms.length) return evs;
+  const mid = (inst.lo + inst.hi) / 2, med = ms[ms.length >> 1];
+  let shift = Math.round((mid - med) / 12) * 12;
+  while (ms[0] + shift < inst.lo && ms[ms.length - 1] + shift + 12 <= inst.hi) shift += 12;
+  while (ms[ms.length - 1] + shift > inst.hi && ms[0] + shift - 12 >= inst.lo) shift -= 12;
+  return evs.map(e => e.n === "r" ? { ...e } : { ...e, n: spell(parseNote(e.n).midi + shift, score.key) });
+}
+function playTune(t, id = "fl1") {
+  wake();
+  let b = 0; const spb = 60 / score.tempo, T0 = ctx.currentTime + 0.1;
+  for (const ev of fitTo(t.events, id)) { if (ev.n !== "r") playNote(id, parseNote(ev.n).midi, T0 + b * spb, ev.d * spb, 0.55, 0.55); b += ev.d; }
+}
+function addTune(t, id) {
+  history.push(score);
+  const bpb = beatsPerBar(score), endB = totalBars * bpb;
+  const evs = fitTo(t.events, id);
+  const parts = JSON.parse(JSON.stringify(score.parts));
+  const melLen = Math.ceil(evs.reduce((a, x) => a + x.d, 0) / bpb) * bpb;
+  for (const k of Object.keys(parts)) parts[k].push({ n: "r", d: melLen });
+  if (!parts[id]) parts[id] = [{ n: "r", d: endB }, { n: "r", d: melLen }];
+  parts[id].pop();
+  const first = evs.findIndex(y => y.n !== "r");
+  evs.forEach((x, i) => parts[id].push(i === first ? { ...x, dyn: "mp" } : x));
+  score = normalizeScore({ ...score, parts }).score;
+  addMsg("sys", `Added “${t.name}” to ${INST[id].name} from bar ${totalBars + 1}.`);
+  if (hummed === t) { hummed = null; renderHum(); }
+  persist(); render();
+}
+function parseTuneText(text) {
+  const evs = [];
+  for (const tok of text.split(/[,;\n]+/)) {
+    const m = /^\s*(rest|r|[A-Ga-g](?:#|b)?-?\d)\s*(?:[x:*]?\s*(\d*\.?\d+))?\s*$/i.exec(tok);
+    if (!m) { if (tok.trim()) return null; continue; }
+    const d = Math.max(0.25, Math.round((Number(m[2]) || 1) * 4) / 4);
+    if (/^r/i.test(m[1])) evs.push({ n: "r", d });
+    else { const p = parseNote(m[1][0].toUpperCase() + m[1].slice(1)); if (!p) return null; evs.push({ n: noteText(p), d }); }
+  }
+  return evs.some(e => e.n !== "r") ? evs : null;
+}
+function renderTunes() {
+  $("tuneCount").textContent = `(${tunes.length})`;
+  const opts = INSTRUMENTS.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join("");
+  $("tuneList").innerHTML = tunes.map(t => `<li data-id="${esc(t.id)}">
+    <div class="tn"><input aria-label="Tune name" value="${esc(t.name)}" maxlength="40"></div>
+    <div class="tnotes">${esc(tuneText(t.events))}</div>
+    <div class="acts">
+      <select aria-label="Instrument">${opts}</select>
+      <button type="button" data-t="play">Play</button>
+      <button type="button" data-t="add">Add to score</button>
+      <button type="button" data-t="copy">Copy as text</button>
+      <button type="button" data-t="del">Delete</button>
+    </div></li>`).join("") || '<li class="tnotes" style="border:0">No tunes yet. Press Hum a tune, or paste one below.</li>';
+}
+$("tuneList").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-t]"), li = e.target.closest("li[data-id]");
+  if (!btn || !li) return;
+  const t = tunes.find(x => x.id === li.dataset.id), id = li.querySelector("select").value;
+  if (!t) return;
+  const act = btn.dataset.t;
+  if (act === "play") playTune(t, id);
+  else if (act === "add") addTune(t, id);
+  else if (act === "copy") {
+    const text = `${t.name} (♩=${t.tempo}): ${tuneText(t.events)}`;
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch (err) { btn.textContent = "Copy blocked"; }
+    setTimeout(() => btn.textContent = "Copy as text", 1600);
+  } else if (act === "del") {
+    if (btn.dataset.sure !== "1") { btn.dataset.sure = "1"; btn.textContent = "Tap again to delete"; setTimeout(() => { btn.dataset.sure = ""; btn.textContent = "Delete"; }, 2500); return; }
+    tunes = tunes.filter(x => x !== t); if (hummed === t) { hummed = null; renderHum(); }
+    cloudDelete(t.id); persist(); renderTunes();
+  }
+});
+$("tuneList").addEventListener("change", e => {
+  const li = e.target.closest("li[data-id]");
+  if (!li || e.target.tagName !== "INPUT") return;
+  const t = tunes.find(x => x.id === li.dataset.id);
+  const name = e.target.value.trim().slice(0, 40);
+  if (t && name && !tunes.some(x => x !== t && x.name === name)) { t.name = name; saveTune(t); persist(); }
+  else if (t) e.target.value = t.name;
+});
+$("loadTune").addEventListener("click", () => {
+  const raw = $("pasteTune").value.trim();
+  if (!raw) return;
+  const m = /^(.{1,40}?)\s*(?:\(♩=\s*(\d+)\))?\s*:\s*(.+)$/s.exec(raw);
+  const evs = parseTuneText(m ? m[3] : raw);
+  if (!evs) { addMsg("sys", "That pasted tune couldn't be read. Use notes and beats like: D5 1, E5 0.5, rest 1"); return; }
+  let name = m ? m[1].trim() : `Tune ${tunes.length + 1}`;
+  while (tunes.some(x => x.name === name)) name += " (2)";
+  const t = { id: "tune-" + Date.now(), name, events: evs, tempo: Number(m?.[2]) || score.tempo, created: Date.now() };
+  tunes.push(t); saveTune(t); persist(); renderTunes();
+  $("pasteTune").value = "";
+  addMsg("sys", `Loaded “${name}” into My tunes.`);
+});
+renderTunes();
+$("humBtn").addEventListener("click", () => hum ? stopHum() : startHum());
+
+
+render();
+}
+</script>
+</body>
+</html>

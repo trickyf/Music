@@ -29,3 +29,13 @@ The Examples menu has house, disco and techno loops, plus two UK garage (2-step,
 Live-code drum names: `bd sd cp hh oh rim lt mt ht conga sh cb cr rd 808`.
 
 All sounds are synthesized with the Web Audio API, so there are no sample downloads.
+
+## Booth Orchestra (`orchestra/`)
+
+A separate app: you describe music in plain words, by typing or speaking, and Claude writes it as an orchestral score. The score is shown as real sheet music that a player could read, and the orchestra plays it, highlighting each bar as it goes.
+
+- **Instruments:** 2 flutes, oboe, clarinet, horn, timpani, harp, violins I and II, violas, cellos and basses. Each has a real playing range and a limit on how many notes it can play at once. Anything Claude writes outside a range is moved by an octave.
+- **Sound:** the flutes use recordings from VSCO 2 Community Edition (CC0, 18 MP3s in `orchestra/samples/`). The other instruments are synthesized for now.
+- **Hum a tune:** after a one-bar count-in, the page listens through the mic, detects the pitch and rhythm of what you hum, and writes it as notes.
+- **My tunes:** every tune you hum is saved privately and comes back when you reopen the page. You can play a tune on any instrument, add it to the score, copy it as text (for example `D5 1, F#5 1, A5 2`), or paste text back in to load it. Claude sees your tunes and can harmonise or develop them when you ask.
+- **Also:** undo, a tempo control, loop, and Copy notation, which copies the score in ABC format.
