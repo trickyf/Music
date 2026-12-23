@@ -876,10 +876,10 @@ let dict = null, dictating = false;
 
 /* ---------- humming a melody ---------- */
 let hum = null;
-function detectPitch(buf, sr) {
+function detectPitch(buf, sr, gate = 0.012) {
   let rms = 0;
   for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-  if (Math.sqrt(rms / buf.length) < 0.012) return null;
+  if (Math.sqrt(rms / buf.length) < gate) return null;
   const minLag = Math.floor(sr / 1100), maxLag = Math.floor(sr / 75), n = buf.length - maxLag;
   const nac = new Float32Array(maxLag + 2);
   let best = 0;
@@ -889,7 +889,7 @@ function detectPitch(buf, sr) {
     nac[lag] = ab / Math.sqrt(aa * bb || 1);
     if (nac[lag] > best) best = nac[lag];
   }
-  if (best < 0.75) return null;
+  if (best < 0.86) return null; // wind and breath are noisy, not periodic
   // the first strong peak is the fundamental (avoids octave errors)
   for (let lag = minLag + 1; lag <= maxLag; lag++) {
     if (nac[lag] > 0.88 * best && nac[lag] >= nac[lag - 1] && nac[lag] >= nac[lag + 1]) {
@@ -921,7 +921,8 @@ function framesToEvents(frames, spb) {
     if (cur) cur.ref = cur.ps.slice().sort((a, b) => a - b)[cur.ps.length >> 1];
   });
   if (cur) segs.push(cur);
-  const notes = segs.filter(s => s.end - s.start >= 0.12).map(s => ({
+  const minLen = Math.min(0.25, spb * 0.35); // shorter blips are noise
+  const notes = segs.filter(s => s.end - s.start >= minLen && s.ps.length >= 4).map(s => ({
     midi: Math.round(s.ps.slice().sort((a, b) => a - b)[s.ps.length >> 1]),
     b0: Math.round(s.start / spb * 2) / 2, b1: Math.round((s.end + 0.05) / spb * 2) / 2,
   }));
@@ -960,19 +961,31 @@ async function startHum() {
   }
   if (player.playing) stopAll(false);
   const src = ctx.createMediaStreamSource(stream), an = ctx.createAnalyser();
-  an.fftSize = 2048; src.connect(an);
+  an.fftSize = 2048;
+  // wind is mostly low rumble: cut below 100 Hz (twice, for a steep slope) and hiss above 2 kHz
+  const hp1 = ctx.createBiquadFilter(), hp2 = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+  hp1.type = hp2.type = "highpass"; hp1.frequency.value = hp2.frequency.value = 100;
+  lp.type = "lowpass"; lp.frequency.value = 2000;
+  src.connect(hp1).connect(hp2).connect(lp).connect(an);
   const spb = 60 / score.tempo, bpb = beatsPerBar(score), buf = new Float32Array(an.fftSize);
   const t0 = ctx.currentTime + 0.1 + bpb * spb; // one bar of count-in clicks
   for (let i = 0; i < bpb * 9; i++) click(ctx.currentTime + 0.1 + i * spb, i % bpb === 0);
-  hum = { stream, frames: [], t0, timer: 0 };
+  hum = { stream, frames: [], t0, timer: 0, floor: [], gate: 0.012 };
   $("humBtn").setAttribute("aria-pressed", "true");
   $("humBtn").lastChild.textContent = "Stop humming";
   showHum(`<strong>Count-in…</strong> Start humming on the next bar. The clicks keep time at ♩=${score.tempo}.`);
   hum.timer = setInterval(() => {
     const t = ctx.currentTime - t0;
     an.getFloatTimeDomainData(buf);
-    const f = detectPitch(buf, ctx.sampleRate);
-    if (t < 0) return;
+    if (t < 0) {
+      // during the count-in, measure the background (wind, room) and only listen above it
+      let r = 0; for (let i = 0; i < buf.length; i++) r += buf[i] * buf[i];
+      hum.floor.push(Math.sqrt(r / buf.length));
+      const sorted = hum.floor.slice().sort((a, b) => a - b);
+      hum.gate = Math.max(0.012, 2.5 * sorted[sorted.length >> 1]);
+      return;
+    }
+    const f = detectPitch(buf, ctx.sampleRate, hum.gate);
     const m = f ? 69 + 12 * Math.log2(f / 440) : null;
     hum.frames.push({ t, m });
     showHum(`<strong>Listening</strong> · bar ${Math.floor(t / spb / bpb) + 1}${m != null ? ` · ${esc(spell(Math.round(m), score.key))}` : ""}`);
@@ -983,7 +996,7 @@ function stopHum() {
   if (!hum) return;
   clearInterval(hum.timer);
   hum.stream.getTracks().forEach(t => t.stop());
-  const evs = framesToEvents(hum.frames, 60 / score.tempo);
+  const evs = cleanTune(framesToEvents(hum.frames, 60 / score.tempo)).events;
   hum = null;
   $("humBtn").setAttribute("aria-pressed", "false");
   $("humBtn").lastChild.textContent = "Hum a tune";
@@ -1047,6 +1060,73 @@ function addTune(t, id) {
   if (hummed === t) { hummed = null; renderHum(); }
   persist(); render();
 }
+/* key of a tune, from how long each pitch is held (Krumhansl profiles) */
+const KK_MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
+const KK_MIN = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+function corr(a, b) {
+  const ma = a.reduce((x, y) => x + y) / 12, mb = b.reduce((x, y) => x + y) / 12;
+  let n = 0, da = 0, db = 0;
+  for (let i = 0; i < 12; i++) { n += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; }
+  return n / Math.sqrt(da * db || 1);
+}
+function chroma(evs) {
+  const h = new Array(12).fill(0);
+  evs.forEach(e => { if (e.n !== "r") h[((parseNote(e.n).midi % 12) + 12) % 12] += e.d; });
+  return h;
+}
+function tuneKey(evs) {
+  const h = chroma(evs);
+  let best = { r: -2 };
+  for (let k = 0; k < 12; k++) for (const [minor, prof] of [[false, KK_MAJ], [true, KK_MIN]]) {
+    const r = corr(h, prof.map((_, i) => prof[(i - k + 12) % 12]));
+    if (r > best.r) best = { r, tonic: k, minor };
+  }
+  const steps = best.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+  best.scale = new Set(steps.map(x => (x + best.tonic) % 12));
+  return best;
+}
+// Wind or breath shows up as short notes outside the key. Fold each into its neighbour; keep longer ones, they're on purpose.
+function cleanTune(evs) {
+  const notes = evs.filter(e => e.n !== "r");
+  if (notes.length < 4) return { events: evs, changed: false };
+  const { scale } = tuneKey(evs);
+  const out = [];
+  let removed = 0, carry = 0;
+  const midiAt = i => evs[i] && evs[i].n !== "r" ? parseNote(evs[i].n).midi : null;
+  for (const [i, e] of evs.entries()) {
+    const m = midiAt(i), pc = m === null ? null : ((m % 12) + 12) % 12;
+    // a stray is short, outside the key, and a semitone from a neighbouring note (a wobble, not a melody note)
+    const near = [midiAt(i - 1), midiAt(i + 1)].some(x => x !== null && Math.abs(x - m) === 1);
+    const stray = pc !== null && !scale.has(pc) && e.d <= 0.5 && near;
+    const prev = out[out.length - 1];
+    if (stray) {
+      removed++;
+      if (prev && prev.n !== "r") prev.d += e.d; else carry += e.d;
+      continue;
+    }
+    const ev = { ...e, d: e.d + carry }; carry = 0;
+    if (prev && prev.n !== "r" && ev.n !== "r" && prev.n === ev.n) { prev.d += ev.d; continue; }
+    if (prev && prev.n === "r" && ev.n === "r") { prev.d += ev.d; continue; }
+    out.push(ev);
+  }
+  if (carry && out.length) out[out.length - 1].d += carry;
+  return { events: out, changed: removed > 0, note: `folded ${removed} stray note${removed === 1 ? "" : "s"} into the notes next to ${removed === 1 ? "it" : "them"}` };
+}
+// Move a tune to the score's key: the shift whose result best fits the score key, the smaller shift on a tie.
+function matchKey(evs) {
+  const tonic = LETTER_PC[score.key[0]] + (score.key[1] === "#" ? 1 : score.key[1] === "b" ? -1 : 0);
+  const minor = score.key.endsWith("m"), prof = minor ? KK_MIN : KK_MAJ;
+  const target = prof.map((_, i) => prof[(i - tonic + 24) % 12]);
+  const h = chroma(evs);
+  let best = { r: -2, s: 0 };
+  for (let s = -6; s <= 5; s++) {
+    const r = corr(h.map((_, i) => h[(i - s + 24) % 12]), target) - Math.abs(s) * 0.004;
+    if (r > best.r) best = { r, s };
+  }
+  if (!best.s) return { events: evs, changed: false };
+  const out = evs.map(e => e.n === "r" ? { ...e } : { ...e, n: spell(parseNote(e.n).midi + best.s, score.key) });
+  return { events: out, changed: true, note: `moved ${Math.abs(best.s)} semitone${Math.abs(best.s) > 1 ? "s" : ""} ${best.s > 0 ? "up" : "down"} into ${score.key}` };
+}
 function parseTuneText(text) {
   const evs = [];
   for (const tok of text.split(/[,;\n]+/)) {
@@ -1068,6 +1148,8 @@ function renderTunes() {
       <select aria-label="Instrument">${opts}</select>
       <button type="button" data-t="play">Play</button>
       <button type="button" data-t="add">Add to score</button>
+      <button type="button" data-t="clean" title="Removes short stray notes that don't fit the tune's key, such as wind noise">Clean up</button>
+      <button type="button" data-t="key" title="Moves the tune up or down to the score's key">Match score key</button>
       <button type="button" data-t="copy">Copy as text</button>
       <button type="button" data-t="del">Delete</button>
     </div></li>`).join("") || '<li class="tnotes" style="border:0">No tunes yet. Press Hum a tune, or paste one below.</li>';
@@ -1080,6 +1162,15 @@ $("tuneList").addEventListener("click", async e => {
   const act = btn.dataset.t;
   if (act === "play") playTune(t, id);
   else if (act === "add") addTune(t, id);
+  else if (act === "clean" || act === "key") {
+    const r = act === "clean" ? cleanTune(t.events) : matchKey(t.events);
+    if (!r.changed) { addMsg("sys", act === "clean" ? `“${t.name}” already looks clean.` : `“${t.name}” is already in ${score.key}.`); return; }
+    let name = `${t.name} (${act === "clean" ? "clean" : "in " + score.key})`;
+    while (tunes.some(x => x.name === name)) name += "+";
+    const nt = { id: "tune-" + Date.now(), name, events: r.events, tempo: t.tempo, created: Date.now() };
+    tunes.push(nt); saveTune(nt); persist(); renderTunes();
+    addMsg("sys", `Saved “${name}”: ${r.note}. The original is kept.`);
+  }
   else if (act === "copy") {
     const text = `${t.name} (♩=${t.tempo}): ${tuneText(t.events)}`;
     try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch (err) { btn.textContent = "Copy blocked"; }
