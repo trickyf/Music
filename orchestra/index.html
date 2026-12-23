@@ -152,7 +152,8 @@ main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);gap:2
         <button data-say="Add a soft string pad underneath the flutes.">Strings underneath</button>
         <button data-say="After the climb, let the violins take over the melody for 8 bars while the flutes hold long notes.">Violins take over</button>
         <button data-say="Add gentle harp arpeggios from bar 7.">Harp arpeggios</button>
-        <button data-say="Build to a big finish with horns and timpani.">Big finish</button>
+        <button data-say="After the flutes, build to a big climax with the whole orchestra: horns and trumpets, timpani roll, a cymbal crash, and the violins soaring on top.">Full orchestra climax</button>
+        <button data-say="Add plucked (pizzicato) strings under the flutes, like a heartbeat.">Pizzicato strings</button>
       </div>
       <div class="hum" id="hum" hidden></div>
       <details class="tunes" id="tunesBox">
@@ -187,22 +188,37 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 
 /* ---------- instruments ---------- */
 // lo/hi are sounding MIDI notes a real player can reach; max = notes at once.
+// lo/hi: sounding MIDI range a player can reach; max: notes at once; set: which recordings play it;
+// written: octave shift for the printed part (piccolo, glockenspiel, xylophone and basses are written at another octave).
 const INSTRUMENTS = [
-  { id: "fl1", name: "Flute 1", short: "Fl. 1", lo: 60, hi: 96, max: 1, clef: "treble", family: "flute", rec: true },
-  { id: "fl2", name: "Flute 2", short: "Fl. 2", lo: 60, hi: 93, max: 1, clef: "treble", family: "flute", rec: true },
-  { id: "ob", name: "Oboe", short: "Ob.", lo: 58, hi: 91, max: 1, clef: "treble", family: "oboe" },
-  { id: "cl", name: "Clarinet", short: "Cl.", lo: 50, hi: 91, max: 1, clef: "treble", family: "clarinet" },
-  { id: "hn", name: "Horn", short: "Hn.", lo: 53, hi: 77, max: 1, clef: "treble", family: "horn" },
-  { id: "timp", name: "Timpani", short: "Timp.", lo: 38, hi: 55, max: 1, clef: "bass", family: "timpani" },
-  { id: "hp", name: "Harp", short: "Hp.", lo: 55, hi: 96, max: 4, clef: "treble", family: "harp" },
-  { id: "vn1", name: "Violins I", short: "Vln. I", lo: 55, hi: 100, max: 2, clef: "treble", family: "strings" },
-  { id: "vn2", name: "Violins II", short: "Vln. II", lo: 55, hi: 93, max: 2, clef: "treble", family: "strings" },
-  { id: "va", name: "Violas", short: "Vla.", lo: 48, hi: 84, max: 2, clef: "alto", family: "strings" },
-  { id: "vc", name: "Cellos", short: "Vc.", lo: 36, hi: 76, max: 2, clef: "bass", family: "strings" },
-  { id: "cb", name: "Basses", short: "Cb.", lo: 28, hi: 60, max: 1, clef: "bass", family: "strings", written: 12 },
+  { id: "picc", name: "Piccolo", short: "Picc.", lo: 74, hi: 102, max: 1, clef: "treble", set: "picc", written: -12 },
+  { id: "fl1", name: "Flute 1", short: "Fl. 1", lo: 60, hi: 96, max: 1, clef: "treble", set: "fl" },
+  { id: "fl2", name: "Flute 2", short: "Fl. 2", lo: 60, hi: 93, max: 1, clef: "treble", set: "fl" },
+  { id: "ob", name: "Oboe", short: "Ob.", lo: 58, hi: 91, max: 1, clef: "treble", set: "ob" },
+  { id: "cl", name: "Clarinet", short: "Cl.", lo: 50, hi: 91, max: 1, clef: "treble", set: "cl" },
+  { id: "bsn", name: "Bassoon", short: "Bsn.", lo: 34, hi: 75, max: 1, clef: "bass", set: "bsn" },
+  { id: "hn", name: "Horn 1", short: "Hn. 1", lo: 41, hi: 77, max: 1, clef: "treble", set: "hn" },
+  { id: "hn2", name: "Horn 2", short: "Hn. 2", lo: 36, hi: 72, max: 1, clef: "treble", set: "hn" },
+  { id: "tpt", name: "Trumpet", short: "Tpt.", lo: 54, hi: 84, max: 1, clef: "treble", set: "tpt" },
+  { id: "tbn", name: "Trombone", short: "Tbn.", lo: 40, hi: 72, max: 1, clef: "bass", set: "tbn" },
+  { id: "tba", name: "Tuba", short: "Tba.", lo: 28, hi: 58, max: 1, clef: "bass", set: "tba" },
+  { id: "timp", name: "Timpani", short: "Timp.", lo: 38, hi: 55, max: 1, clef: "bass", set: "timp" },
+  { id: "bd", name: "Bass drum", short: "B.D.", max: 1, clef: "perc", set: "bd", perc: true },
+  { id: "sn", name: "Snare drum", short: "S.D.", max: 1, clef: "perc", set: "sn", perc: true },
+  { id: "cym", name: "Cymbals", short: "Cym.", max: 1, clef: "perc", set: "cym", perc: true },
+  { id: "tri", name: "Triangle", short: "Tri.", max: 1, clef: "perc", set: "tri", perc: true },
+  { id: "glk", name: "Glockenspiel", short: "Glk.", lo: 79, hi: 108, max: 2, clef: "treble", set: "glk", written: -24 },
+  { id: "xyl", name: "Xylophone", short: "Xyl.", lo: 65, hi: 108, max: 2, clef: "treble", set: "xyl", written: -12 },
+  { id: "hp", name: "Harp", short: "Hp.", lo: 36, hi: 100, max: 4, clef: "treble", set: "hp" },
+  { id: "vn1", name: "Violins I", short: "Vln. I", lo: 55, hi: 100, max: 2, clef: "treble", set: "vn", strings: true },
+  { id: "vn2", name: "Violins II", short: "Vln. II", lo: 55, hi: 93, max: 2, clef: "treble", set: "vn", strings: true },
+  { id: "va", name: "Violas", short: "Vla.", lo: 48, hi: 84, max: 2, clef: "alto", set: "va", strings: true },
+  { id: "vc", name: "Cellos", short: "Vc.", lo: 36, hi: 76, max: 2, clef: "bass", set: "vc", strings: true },
+  { id: "cb", name: "Basses", short: "Cb.", lo: 28, hi: 60, max: 1, clef: "bass", set: "cb", strings: true, written: 12 },
 ];
 const INST = Object.fromEntries(INSTRUMENTS.map(i => [i.id, i]));
-const GROUPS = [["fl1", "fl2", "ob", "cl"], ["hn"], ["timp"], ["hp"], ["vn1", "vn2", "va", "vc", "cb"]];
+const GROUPS = [["picc", "fl1", "fl2", "ob", "cl", "bsn"], ["hn", "hn2", "tpt", "tbn", "tba"], ["timp"], ["bd", "sn", "cym", "tri"], ["glk", "xyl"], ["hp"], ["vn1", "vn2", "va", "vc", "cb"]];
+const ROLLS = new Set(["timp", "bd", "sn", "cym", "tri"]);
 
 /* ---------- pitch spelling and keys ---------- */
 const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -254,20 +270,21 @@ function normalizeScore(raw) {
       if (d <= 0) continue;
       const ev = { d };
       const names = e.n === "r" || e.n == null ? [] : Array.isArray(e.n) ? e.n : [e.n];
-      let ps = names.map(parseNote).filter(Boolean);
+      let ps = inst.perc ? (names.length ? [parseNote("B4")] : []) : names.map(parseNote).filter(Boolean);
       if (ps.length > inst.max) { ps = ps.sort((a, b) => b.midi - a.midi).slice(0, inst.max); trimmed++; }
       ps = ps.map(p => {
         let q = { ...p };
+        if (inst.perc) return q;
         while (q.midi < inst.lo) { q.oct++; q.midi += 12; moved++; }
         while (q.midi > inst.hi) { q.oct--; q.midi -= 12; moved++; }
         return q;
-      }).filter(q => q.midi >= inst.lo && q.midi <= inst.hi);
+      }).filter(q => inst.perc || (q.midi >= inst.lo && q.midi <= inst.hi));
       ev.n = ps.length ? ps.map(noteText) : "r";
       if (DYN.includes(e.dyn)) ev.dyn = e.dyn;
       if (e.hairpin === "cresc" || e.hairpin === "dim") ev.hairpin = e.hairpin;
       if (e.slur === "start" || e.slur === "end") ev.slur = e.slur;
       if (e.tie && ps.length) ev.tie = true;
-      if (["stac", "acc", "ten"].includes(e.art)) ev.art = e.art;
+      if (["stac", "acc", "ten"].includes(e.art) || (e.art === "pizz" && inst.strings) || (e.art === "trem" && (inst.strings || ROLLS.has(id)))) ev.art = e.art;
       out.push(ev);
     }
     if (out.some(e => e.n !== "r")) s.parts[id] = out;
@@ -299,7 +316,7 @@ function abcPitch(p, written, keyAcc, barAcc) {
 function partAbc(id, evs, s) {
   const inst = INST[id], keyAcc = keyAccidentals(s.key), barUnits = beatsPerBar(s) * 4;
   const bars = [[]];
-  let pos = 0, barAcc = {}, inHairpin = null;
+  let pos = 0, barAcc = {}, inHairpin = null, mode = "arco";
   const closeHairpin = () => { if (inHairpin) { bars[bars.length - 1].push(`!${inHairpin})!`); inHairpin = null; } };
   evs.forEach((e, i) => {
     let units = Math.round(e.d * 4);
@@ -314,6 +331,11 @@ function partAbc(id, evs, s) {
         if (first && k === 0) {
           if (e.dyn) { closeHairpin(); pre += `!${e.dyn}!`; }
           if (e.hairpin) { closeHairpin(); inHairpin = e.hairpin === "cresc" ? "crescendo" : "diminuendo"; pre += `!${inHairpin}(!`; }
+          if (ps.length) {
+            const want = e.art === "pizz" || e.art === "trem" ? e.art : "arco";
+            if (inst.strings && want !== mode) { pre += want === "pizz" ? '"^pizz."' : want === "trem" ? '"^trem."' : '"^arco"'; mode = want; }
+            if (e.art === "trem" && ROLLS.has(id)) pre += '"^roll"';
+          }
           if (ps.length && e.art === "stac") pre += ".";
           if (ps.length && e.art === "acc") pre += "!>!";
           if (ps.length && e.art === "ten") pre += "!tenuto!";
@@ -347,7 +369,7 @@ function toAbc(s, perLine) {
   ];
   const groups = GROUPS.map(g => g.filter(id => s.parts[id])).filter(g => g.length);
   head.push("%%score " + groups.map(g => g.length > 1 ? "[" + g.join(" ") + "]" : g[0]).join(" "));
-  ids.forEach(id => head.push(`V:${id} clef=${INST[id].clef} name="${INST[id].name}" snm="${INST[id].short}"`));
+  ids.forEach(id => head.push(`V:${id} clef=${INST[id].clef}${INST[id].perc ? " stafflines=1" : ""} name="${INST[id].name}" snm="${INST[id].short}"`));
   head.push(`K:${s.key}`);
   const bars = Object.fromEntries(ids.map(id => [id, partAbc(id, s.parts[id], s)]));
   const n = Math.max(...ids.map(id => bars[id].length));
@@ -474,8 +496,8 @@ function render() {
       const t = $("score").querySelector(".abcjs-title"); if (t) t.remove();
     } catch (e) { $("score").textContent = "The score could not be drawn: " + e.message; }
   }
-  $("roster").innerHTML = INSTRUMENTS.filter(i => score.parts[i.id]).map(i =>
-    `<span><b>${esc(i.name)}</b> ${i.rec ? '<span class="rec">recorded</span>' : "synth"}</span>`).join("");
+  renderRoster();
+  loadFor(score);
   $("undo").disabled = !history.length;
 }
 let lastW = 0;
@@ -500,24 +522,49 @@ master.connect(ctx.destination);
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 const wake = () => { if (ctx.state !== "running") ctx.resume(); };
 
-// recorded flutes: sustained (with vibrato) and staccato, a sample every 3–4 semitones
-const SUS = [60, 64, 69, 72, 76, 81, 84, 88, 93, 96], STAC = [69, 72, 76, 81, 84, 88, 93, 96];
-const samples = { sus: new Map(), stac: new Map() };
-let loaded = 0;
-const toLoad = SUS.length + STAC.length;
-async function loadSample(kind, m) {
-  try {
-    const r = await fetch(`samples/flute-${kind}-${m}.mp3`);
-    if (!r.ok) throw new Error(r.status);
-    samples[kind].set(m, await ctx.decodeAudioData(await r.arrayBuffer()));
-  } catch (e) {}
-  loaded++;
-  $("loadNote").textContent = loaded < toLoad ? `Loading the recorded flutes… ${loaded} of ${toLoad}`
-    : samples.sus.size ? "Flutes are recorded samples (VSCO 2 Community Edition, CC0). Other instruments are synthesized for now."
-    : "The flute recordings didn't load, so a synthesized flute is standing in.";
+// Recorded instruments (VSCO 2 Community Edition, CC0). samples/manifest.json lists, for each set and
+// articulation, the notes recorded; anything in between is pitch-shifted from the nearest recording.
+// Sets load only when the score uses them.
+const SET_NAMES = { picc: "piccolo", fl: "flutes", ob: "oboe", cl: "clarinet", bsn: "bassoon", hn: "horns", tpt: "trumpet", tbn: "trombone", tba: "tuba", timp: "timpani", bd: "bass drum", sn: "snare drum", cym: "cymbals", tri: "triangle", glk: "glockenspiel", xyl: "xylophone", hp: "harp", vn: "violins", va: "violas", vc: "cellos", cb: "basses" };
+const ONE_SHOT = new Set(["hp", "glk", "xyl", "timp", "bd", "sn", "cym", "tri"]); // struck or plucked: let them ring
+const FALLBACK = { picc: "flute", fl: "flute", ob: "oboe", cl: "clarinet", bsn: "clarinet", hn: "horn", tpt: "horn", tbn: "horn", tba: "horn", timp: "timpani", bd: "timpani", sn: "timpani", cym: "timpani", tri: "harp", glk: "harp", xyl: "harp", hp: "harp", vn: "strings", va: "strings", vc: "strings", cb: "strings" };
+const bank = {};      // set -> art -> Map(midi -> AudioBuffer)
+const loading = {};   // set -> Promise
+const failed = new Set(), ready = new Set();
+const manifest = fetch("samples/manifest.json").then(r => r.ok ? r.json() : {}).catch(() => ({}));
+function loadSet(set) {
+  if (loading[set]) return loading[set];
+  return loading[set] = (async () => {
+    const m = (await manifest)[set];
+    if (!m) { failed.add(set); return; }
+    bank[set] = {};
+    const jobs = [];
+    for (const [art, notes] of Object.entries(m)) {
+      bank[set][art] = new Map();
+      for (const n of notes) jobs.push(fetch(`samples/${set}/${art}-${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+        .then(b => ctx.decodeAudioData(b)).then(buf => bank[set][art].set(n, buf)).catch(() => {}));
+    }
+    await Promise.all(jobs);
+    if (!bank[set].sus?.size) failed.add(set); else ready.add(set);
+  })();
 }
-SUS.forEach(m => loadSample("sus", m));
-STAC.forEach(m => loadSample("stac", m));
+const setsIn = sc => [...new Set(Object.keys(sc.parts).map(id => INST[id].set))];
+async function loadFor(sc) {
+  const sets = setsIn(sc), todo = sets.filter(x => !ready.has(x) && !failed.has(x));
+  if (todo.length) $("loadNote").textContent = `Loading ${todo.map(x => SET_NAMES[x]).join(", ")}…`;
+  await Promise.all(sets.map(loadSet));
+  const bad = sets.filter(x => failed.has(x));
+  $("loadNote").textContent = bad.length
+    ? `The ${bad.map(x => SET_NAMES[x]).join(", ")} recordings didn't load, so a synthesized stand-in plays ${bad.length > 1 ? "them" : "it"}.`
+    : "Every instrument is a real recording, from VSCO 2 Community Edition (CC0). Parts are written in concert pitch.";
+  renderRoster();
+}
+function renderRoster() {
+  $("roster").innerHTML = INSTRUMENTS.filter(i => score.parts[i.id]).map(i => {
+    const st = failed.has(i.set) ? "synth stand-in" : ready.has(i.set) ? '<span class="rec">recorded</span>' : "loading…";
+    return `<span><b>${esc(i.name)}</b> ${st}</span>`;
+  }).join("");
+}
 function nearest(map, m) { let best = null; for (const k of map.keys()) if (best === null || Math.abs(k - m) < Math.abs(best - m)) best = k; return best; }
 
 const voices = new Set(); // running notes, so Stop can silence them
@@ -530,37 +577,61 @@ function envelope(g, T, D, g0, g1, attack, release) {
   g.gain.setTargetAtTime(0, T + D, release / 3);
 }
 
-function playFlute(m, T, D, g0, g1, art, dest) {
-  const short = art === "stac" || D < 0.28;
-  const map = short && samples.stac.size ? samples.stac : samples.sus;
-  const k = nearest(map, m);
-  if (k === null) return synthVoice("flute", m, T, D, g0, g1, art, dest);
-  const buf = map.get(k), rate = Math.pow(2, (m - k) / 12), segLen = buf.duration / rate;
+function pickArt(set, art, D) {
+  const arts = bank[set];
+  if (art === "pizz" && arts.pizz?.size) return "pizz";
+  if (art === "trem" && arts.trem?.size) return "trem";
+  if ((art === "stac" || D < 0.28) && arts.stac?.size) return set === "cym" && art !== "stac" ? "sus" : "stac";
+  if (set === "sn" && arts.soft?.size && art !== "acc") return "soft-or-sus";
+  return "sus";
+}
+function playSampled(set, m, T, D, g0, g1, art, dest) {
+  let a = pickArt(set, art, D);
+  if (a === "soft-or-sus") a = g0 < 0.45 ? "soft" : "sus";
+  const map = bank[set][a], k = nearest(map, m);
+  const buf = map.get(k), unpitched = INSTRUMENTS.find(i => i.set === set)?.perc;
+  const rate = unpitched ? 1 : Math.pow(2, (m - k) / 12), segLen = buf.duration / rate;
+  // softer playing is darker as well as quieter
+  const tone = ctx.createBiquadFilter();
+  tone.type = "lowpass"; tone.Q.value = 0.4;
+  const bright = g => 900 + 15000 * g * g;
+  tone.frequency.setValueAtTime(bright(g0), T);
+  if (g1 !== g0) tone.frequency.linearRampToValueAtTime(bright(g1), T + D);
   const out = ctx.createGain();
-  out.connect(dest);
-  const lift = 0.75 + 0.25 * clamp((m - 60) / 36, 0, 1); // low flute notes are naturally softer
-  const end = T + (short ? Math.min(D, segLen) : D);
-  envelope(out, T, end - T, g0 * lift, (short ? g0 : g1) * lift, short ? 0.005 : 0.03, short ? 0.12 : 0.28);
+  out.connect(tone).connect(dest);
   const nodes = [out];
+  const accent = art === "acc" ? 1.3 : 1;
+  const ring = ONE_SHOT.has(set) && a !== "trem" || a === "pizz" || a === "stac";
+  if (ring) {
+    // let it sound naturally; stop it early only if a long note follows a short ring
+    const s = ctx.createBufferSource();
+    s.buffer = buf; s.playbackRate.value = rate; s.connect(out);
+    const len = Math.min(segLen, a === "stac" ? Math.max(D, 0.25) + 0.3 : segLen);
+    out.gain.setValueAtTime(g0 * accent, T);
+    if (a === "stac" && segLen > len) out.gain.setTargetAtTime(0, T + len - 0.15, 0.05);
+    s.start(T); s.stop(T + len + 0.1); nodes.push(s);
+    return track(nodes, T + len + 0.2);
+  }
+  const short = art === "stac" || D < 0.28;
+  const end = T + D;
+  envelope(out, T, D, g0 * accent, g1, short ? 0.01 : 0.04, short ? 0.12 : 0.3);
   // longer than the recording: overlap fresh copies from 1s in, crossfading
   let t = T, offset = 0, first = true;
   while (t < end + 0.4) {
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = buf; s.playbackRate.value = rate;
     s.connect(g).connect(out);
-    const avail = segLen - offset / rate;
-    const segEnd = t + avail;
+    const avail = segLen - offset / rate, segEnd = t + avail;
     g.gain.setValueAtTime(first ? 1 : 0, t);
     if (!first) g.gain.linearRampToValueAtTime(1, t + 0.5);
-    const more = segEnd < end + 0.4;
+    const more = segEnd < end + 0.4 && avail > 1.4;
     if (more) { g.gain.setValueAtTime(1, segEnd - 0.6); g.gain.linearRampToValueAtTime(0, segEnd - 0.1); }
-    s.start(t, offset);
-    s.stop(Math.min(segEnd, end + 0.6));
+    s.start(t, offset); s.stop(Math.min(segEnd, end + 1));
     nodes.push(s);
     if (!more) break;
-    t = segEnd - 0.6; offset = 1.0; first = false;
+    t = segEnd - 0.6; offset = Math.min(1.0, buf.duration / 3); first = false;
   }
-  track(nodes, end + 0.6);
+  return track(nodes, end + 1);
 }
 
 // Synthesized sections until more recordings are added.
@@ -622,13 +693,17 @@ function synthVoice(family, m, T, D, g0, g1, art, dest) {
   return track(nodes, end + release * 2);
 }
 
+// seating, left to right as the audience hears it
+const PAN = { picc: -0.15, fl1: -0.2, fl2: -0.1, ob: 0.05, cl: 0.15, bsn: 0.25, hn: -0.35, hn2: -0.3, tpt: 0.1, tbn: 0.3, tba: 0.4,
+  timp: 0.2, bd: 0.3, sn: 0.35, cym: 0.4, tri: 0.25, glk: -0.4, xyl: -0.35, hp: -0.6, vn1: -0.55, vn2: -0.3, va: 0.25, vc: 0.45, cb: 0.6 };
 function playNote(id, m, T, D, g0, g1, art) {
   const inst = INST[id];
   const pan = ctx.createStereoPanner();
-  pan.pan.value = { fl1: -0.25, fl2: -0.1, ob: 0.1, cl: 0.25, hn: -0.4, timp: 0.35, hp: -0.6, vn1: -0.55, vn2: -0.25, va: 0.2, vc: 0.45, cb: 0.6 }[id] || 0;
+  pan.pan.value = PAN[id] || 0;
   pan.connect(bus);
-  if (inst.family === "flute") playFlute(m, T, D, g0, g1, art, pan);
-  else synthVoice(inst.family, m, T, D, g0, g1, art, pan);
+  if (bank[inst.set]?.sus?.size) return playSampled(inst.set, m, T, D, g0, g1, art, pan);
+  if (!loading[inst.set]) loadSet(inst.set);
+  synthVoice(FALLBACK[inst.set], m, T, D, g0, g1, art, pan);
 }
 
 /* ---------- turning the score into timed notes ---------- */
@@ -732,9 +807,14 @@ function highlight(b) {
   const line = Math.floor(b / perLine), m = b % perLine;
   document.querySelectorAll(`#score .abcjs-l${line}.abcjs-m${m}`).forEach(el => el.classList.add("now"));
 }
-$("play").addEventListener("click", () => {
-  if (player.playing) { pausedBar = Math.max(0, player.bar); stopAll(false); $("status").textContent = `Paused at bar ${pausedBar + 1}`; }
-  else start(pausedBar >= totalBars ? 0 : pausedBar);
+$("play").addEventListener("click", async () => {
+  if (player.playing) { pausedBar = Math.max(0, player.bar); stopAll(false); $("status").textContent = `Paused at bar ${pausedBar + 1}`; return; }
+  wake();
+  if (setsIn(score).some(x => !ready.has(x) && !failed.has(x))) {
+    $("status").textContent = "Loading sounds…";
+    await loadFor(score);
+  }
+  start(pausedBar >= totalBars ? 0 : pausedBar);
 });
 $("stop").addEventListener("click", () => { pausedBar = 0; stopAll(false); $("status").textContent = `Bar 1 of ${totalBars}`; });
 $("loop").addEventListener("click", e => { player.loop = !player.loop; e.currentTarget.setAttribute("aria-pressed", String(player.loop)); });
@@ -772,7 +852,8 @@ function addMsg(who, text, save = true) {
 }
 chat.forEach(m => addMsg(m.who, m.text, false));
 
-const ROSTER_TEXT = INSTRUMENTS.map(i => `- ${i.id}: ${i.name}, ${spell(i.lo, "C")} to ${spell(i.hi, "C")}, up to ${i.max} note${i.max > 1 ? "s" : ""} at once${i.rec ? " (recorded samples)" : ""}`).join("\n");
+const ROSTER_TEXT = INSTRUMENTS.map(i => i.perc ? `- ${i.id}: ${i.name} (unpitched: write "n": "x" for a hit${ROLLS.has(i.id) ? ', "art": "trem" for a roll' : ""})`
+  : `- ${i.id}: ${i.name}, ${spell(i.lo, "C")} to ${spell(i.hi, "C")}, up to ${i.max} note${i.max > 1 ? "s" : ""} at once`).join("\n");
 function prompt(text) {
   const recent = chat.slice(-12).map(m => `${m.who === "you" ? "Person" : m.who === "claude" ? "You" : "Note"}: ${m.text}`).join("\n");
   return `You are the composer and orchestrator inside Booth Orchestra, a web app where a person describes music in plain words and you write it as an orchestral score that real musicians could play. The app shows your score as sheet music and plays it.
@@ -782,7 +863,7 @@ Answer with ONLY a JSON object: {"reply": string, "score": Score}
 - score: the WHOLE updated score, not just the changes. Keep everything the person did not ask to change exactly as it is.
 
 Score: {"title": string, "tempo": quarter-note beats per minute 30-200, "meter": "2/4" | "3/4" | "4/4", "key": one of ${Object.keys(KEYS).join(", ")}, "parts": {"<instrument id>": [Event, ...]}}
-Event: {"n": "D5" or "r" (rest) or ["D4","F#4","A4"] (notes together), "d": beats (quarter note = 1; use multiples of 0.25), optional "dyn": "pp"|"p"|"mp"|"mf"|"f"|"ff", optional "hairpin": "cresc"|"dim" (gradual change from this note until the part's next dyn), optional "slur": "start"|"end", optional "tie": true (tie into the next note, same pitch), optional "art": "stac"|"acc"|"ten"}
+Event: {"n": "D5" or "r" (rest) or ["D4","F#4","A4"] (notes together), "d": beats (quarter note = 1; use multiples of 0.25), optional "dyn": "pp"|"p"|"mp"|"mf"|"f"|"ff", optional "hairpin": "cresc"|"dim" (gradual change from this note until the part's next dyn), optional "slur": "start"|"end", optional "tie": true (tie into the next note, same pitch), optional "art": "stac" (short) | "acc" (accent) | "ten" (held full value) | "pizz" (strings only: plucked) | "trem" (strings: tremolo; timpani and percussion: a roll)}
 Notes are a letter, optional # or b, and an octave number; C4 is middle C. Spell notes correctly for the key. Write in concert pitch.
 
 Instruments (id: name, sounding range):
@@ -791,7 +872,8 @@ ${ROSTER_TEXT}
 Write music a real player could perform:
 - Keep every part inside its range, mostly in the comfortable middle.
 - Winds and horn play one note at a time and must breathe: give them a short rest at least every 4 to 8 bars of playing.
-- Strings: at most 2 notes at once. Harp: up to 4. Timpani: single notes.
+- Strings: at most 2 notes at once. Harp: up to 4. Glockenspiel and xylophone: up to 2. Timpani: single notes, mostly the tonic and fifth of the key.
+- Every instrument is a real recording, so orchestrate like a real orchestra: tuba and basses for the bottom, horns for warmth, trumpets and cymbals for climaxes; use percussion sparingly.
 - In every part, the beats in each bar add up exactly to the meter, and all parts are the same length: fill silence with rests.
 - Put a dyn on each part's first note, and use hairpins for swells.
 - New material normally goes after the existing bars. If the person says "underneath", "with" or "at bar N", write into those bars.
@@ -1039,8 +1121,9 @@ function fitTo(evs, id) {
   while (ms[ms.length - 1] + shift > inst.hi && ms[0] + shift - 12 >= inst.lo) shift -= 12;
   return evs.map(e => e.n === "r" ? { ...e } : { ...e, n: spell(parseNote(e.n).midi + shift, score.key) });
 }
-function playTune(t, id = "fl1") {
+async function playTune(t, id = "fl1") {
   wake();
+  await loadSet(INST[id].set);
   let b = 0; const spb = 60 / score.tempo, T0 = ctx.currentTime + 0.1;
   for (const ev of fitTo(t.events, id)) { if (ev.n !== "r") playNote(id, parseNote(ev.n).midi, T0 + b * spb, ev.d * spb, 0.55, 0.55); b += ev.d; }
 }
